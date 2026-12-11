@@ -191,6 +191,10 @@ a.tile:active{transform:scale(.98)}
 .modal-card svg{width:240px;max-width:100%;height:auto}
 .modal-card h2{margin:4px 0 2px}
 .modal-card p{margin:0 0 14px;color:var(--ink2)}
+.m-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.hatch-again{background:var(--pink);color:#fff;box-shadow:0 5px 0 #D94C84}
+.hatch-again:disabled{opacity:.5}
+#m-art{min-height:200px}
 #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
 </style>
 </head>
@@ -305,7 +309,7 @@ a.tile:active{transform:scale(.98)}
     <span class="badge" id="m-badge"></span>
     <h2 id="m-name"></h2>
     <p id="m-sub"></p>
-    <button class="mid" id="m-close">Close</button>
+    <div class="m-btns"><button class="mid hatch-again" id="m-again">🥚 Hatch again</button><button class="mid" id="m-close">Close</button></div>
   </div>
 </div>
 
@@ -1107,12 +1111,34 @@ function renderFriends() {
     $('#m-badge').textContent = c.rarity === 'golden' ? '✦ Golden ✦' : c.rarity === 'rare' ? '★ Rare' : 'Friend';
     $('#m-name').textContent = fullName(c);
     $('#m-sub').textContent = `Hatched ${new Date(c.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} · ${c.m === 'hands' ? 'Hand Wash' : 'Brush Time'}`;
+    modalFriend = c; stopReplay(); $('#m-again').disabled = false;
     $('#modal').classList.remove('hidden');
   };
   document.title = 'My friends · Hatchling';
 }
-$('#m-close').onclick = () => $('#modal').classList.add('hidden');
-$('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').classList.add('hidden'); };
+/* replay a friend's hatching inside the friend popup */
+let modalFriend = null, replayTimers = [];
+function stopReplay() { replayTimers.forEach(clearTimeout); replayTimers = []; $('#m-art').classList.remove('hatched'); }
+function replayHatch(c) {
+  stopReplay();
+  const box = $('#m-art');
+  box.innerHTML = `<svg viewBox="-6 -14 212 204" overflow="visible" style="width:240px;max-width:100%;height:auto">${eggSceneSVG(c)}</svg>`;
+  const w = box.querySelector('.wobbler'), cracks = [...box.querySelectorAll('.crack')];
+  const at = (ms, fn) => replayTimers.push(setTimeout(fn, ms));
+  $('#m-again').disabled = true;
+  audio(); w.setAttribute('class', 'wobbler w2');
+  [600, 1150, 1700].forEach((t, i) => at(t, () => { cracks[i].classList.add('on'); sfx.crack(); if (i === 2) w.setAttribute('class', 'wobbler w3'); }));
+  at(2250, () => { cracks[3].classList.add('on'); w.setAttribute('class', 'wobbler shake'); sfx.rumble(); });
+  at(3150, () => {
+    w.setAttribute('class', 'wobbler'); box.classList.add('hatched'); sfx.fanfare();
+    const b = box.getBoundingClientRect(); burst(b.left + b.width / 2, b.top + b.height * .45, c.rarity === 'golden' ? 200 : 120);
+  });
+  at(4200, () => { $('#m-again').disabled = false; });
+}
+function closeModal() { stopReplay(); $('#modal').classList.add('hidden'); }
+$('#m-again').onclick = () => { if (modalFriend) replayHatch(modalFriend); };
+$('#m-close').onclick = closeModal;
+$('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
 $('#reset').onclick = () => { if (confirm('Start a brand-new collection? All hatched friends on this device will be cleared.')) { store.set('hl.friends', []); renderFriends(); } };
 
 /* ---------- router ---------- */
