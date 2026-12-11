@@ -935,14 +935,17 @@ function runMsg(p) {
 }
 function newEgg(keep) {
   T.hatchTimers.forEach(clearTimeout); T.hatchTimers = [];
-  if (!keep) T.c = creature(newSeed());
+  if (!keep) {
+    if (pendingRehatch) { T.c = pendingRehatch; T.rehatch = true; pendingRehatch = null; }
+    else { T.c = creature(newSeed()); T.rehatch = false; }
+  }
   stage.classList.remove('hatched', 'paused');
   $('#eggbox').innerHTML = eggSceneSVG(T.c);
   T.crack = 0; T.wob = 1; T.step = -1; T.sec = -1;
   prog.setAttribute('stroke', 'url(#rg)');
   buildDeco(); $('#wedge').setAttribute('fill', '#FFB8CC');
   setRing(0); timeEl.textContent = fmt(T.total); timeEl.classList.remove('urgent');
-  $('#msg').textContent = idleMsg(T.c); setStep(-1);
+  $('#msg').textContent = T.rehatch ? `${T.c.name} is back in the egg! Let’s hatch it again.` : idleMsg(T.c); setStep(-1);
 }
 function setState(s) {
   T.state = s;
@@ -1000,7 +1003,7 @@ function hatch() {
   sfx.rumble();
   const c = T.c;
   const before = kindsFound(getFriends());
-  const friends = addFriend(c.seed, T.mode);
+  const friends = T.rehatch ? getFriends() : addFriend(c.seed, T.mode);
   T.hatchTimers.push(setTimeout(() => {
     w && w.setAttribute('class', 'wobbler');
     stage.classList.add('hatched');
@@ -1011,11 +1014,12 @@ function hatch() {
     const b = stage.getBoundingClientRect(); burst(b.left + b.width / 2, b.top + b.height * .45, c.rarity === 'golden' ? 260 : 150);
   }, 950));
   T.hatchTimers.push(setTimeout(() => {
-    const isNew = !before.has(c.sp.id);
+    const isNew = !T.rehatch && !before.has(c.sp.id);
     const kinds = kindsFound(friends).size;
     $('#r-badge').className = 'badge ' + c.rarity;
     $('#r-badge').textContent = c.rarity === 'golden' ? '✦ Golden egg! ✦' : c.rarity === 'rare' ? '★ Rare find!' : isNew ? 'New kind of friend!' : 'New friend!';
-    $('#r-name').textContent = `Meet ${fullName(c)}!`;
+    if (T.rehatch) $('#r-badge').textContent = 'Hatched again!';
+    $('#r-name').textContent = T.rehatch ? `Hi again, ${fullName(c)}!` : `Meet ${fullName(c)}!`;
     $('#r-sub').textContent = `${MODES[T.mode].done} ${isNew ? 'A brand-new kind for your collection — ' : ''}${kinds} of ${SPECIES.length} kinds found.`;
     setState('done'); unlockScreen();
   }, 1900));
@@ -1112,12 +1116,13 @@ function renderFriends() {
     $('#m-name').textContent = fullName(c);
     $('#m-sub').textContent = `Hatched ${new Date(c.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} · ${c.m === 'hands' ? 'Hand Wash' : 'Brush Time'}`;
     modalFriend = c; stopReplay(); $('#m-again').disabled = false;
+    $('#m-again').textContent = c.m === 'hands' ? '🥚 Hatch again with Hand Wash' : '🥚 Hatch again with Brush Time';
     $('#modal').classList.remove('hidden');
   };
   document.title = 'My friends · Hatchling';
 }
 /* replay a friend's hatching inside the friend popup */
-let modalFriend = null, replayTimers = [];
+let modalFriend = null, replayTimers = [], pendingRehatch = null;
 function stopReplay() { replayTimers.forEach(clearTimeout); replayTimers = []; $('#m-art').classList.remove('hatched'); }
 function replayHatch(c) {
   stopReplay();
@@ -1136,7 +1141,12 @@ function replayHatch(c) {
   at(4200, () => { $('#m-again').disabled = false; });
 }
 function closeModal() { stopReplay(); $('#modal').classList.add('hidden'); }
-$('#m-again').onclick = () => { if (modalFriend) replayHatch(modalFriend); };
+$('#m-again').onclick = () => {
+  if (!modalFriend) return;
+  const c = modalFriend, mode = c.m === 'hands' ? 'hands' : 'brush';
+  closeModal(); pendingRehatch = c;
+  if (location.hash === '#' + mode) route(); else location.hash = mode;
+};
 $('#m-close').onclick = closeModal;
 $('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
 $('#reset').onclick = () => { if (confirm('Start a brand-new collection? All hatched friends on this device will be cleared.')) { store.set('hl.friends', []); renderFriends(); } };
