@@ -377,6 +377,9 @@ const P = {
   spotsDal: ({col}) => circ(72, 88, 6, col.mark) + circ(128, 76, 5, col.mark) + circ(140, 114, 7, col.mark) + circ(62, 122, 5, col.mark) + circ(110, 66, 4, col.mark) + circ(84, 68, 3.5, col.mark),
   calico: () => ell(134, 80, 24, 18, '#F4A259', -10) + ell(66, 76, 18, 14, '#5A4652', 15),
   hamsterCheeks: ({col, ey}) => both(s => ell(100 + s * 34, ey + 14, 19, 14, col.inner)) + ell(100, ey + 22, 15, 9, col.inner),
+  budgieCheeks: ({ey, dx}) => both(s => circ(100 + s * (dx + 12), ey + 15, 4.2, '#8E7CFF')) + both(s => circ(100 + s * 7, ey + 26, 2.2, '#3A2B45')),
+  ferretMask: ({col, ey, dx}) => both(s => ell(100 + s * (dx + 3), ey + 1, 21, 13.5, col.mark, -s * 10, 'opacity=".85"')) + ell(100, ey + 21, 18, 11, col.inner),
+  foreheadStripe: ({col, ey}) => path(`M95,58 L105,58 L102,${ey - 9} Q100,${ey - 6} 98,${ey - 9}Z`, col.mark) + both(s => ell(100 + s * 27, ey - 12, 7, 4, col.mark, s * 25, 'opacity=".5"')),
   hedgeFace: ({col, ey}) => ell(100, ey + 14, 42, 30, col.inner),
   deerSpots: () => circ(88, 72, 3.5, '#FFF4E6') + circ(106, 67, 3, '#FFF4E6') + circ(118, 77, 3.5, '#FFF4E6') + circ(80, 82, 3, '#FFF4E6'),
   bellyBird: ({col}) => ell(100, 142, 36, 22, col.inner),
@@ -460,6 +463,10 @@ const SPECIES = [
   S({ id: 'seal', name: 'Seal Pup', marks: ['muzzleBig'], nose: 'dog', front: ['whiskers'], colors: [col('#C7CFDB', 0, '#F1F4F8'), col('#F2EEE8', 0, '#FFFFFF')] }),
   S({ id: 'otter', name: 'Otter', back: ['earsTiny'], marks: ['muzzleBig'], nose: 'dog', front: ['whiskers'], colors: [col('#A87C5D', 0, '#F3DCC3', '#D9B394')] }),
   S({ id: 'fawn', name: 'Fawn', back: ['earsDeer'], marks: ['deerSpots', 'muzzle'], nose: 'dog', mouth: 'smile', colors: [col('#D99E6C', 0, '#FFF1E2', '#FFD4DE', '#FFF4E6')] }),
+  S({ id: 'parakeet', name: 'Parakeet', marks: ['budgieCheeks'], nose: 'beak', mouth: 'none', bird: true, colors: [col('#FFE680', 0, '#FFFBEA', 0, '#2F7A3E', { body: '#8ED26B' }), col('#FFFFFF', 0, '#FFFFFF', 0, '#3D78C2', { body: '#7EC4F2' })] }),
+  S({ id: 'turtle', name: 'Turtle', nose: 'dots', mouth: 'smile', colors: [col('#A8DFC6', 0, '#E6F6EE', 0, '#7CC48A'), col('#A9D7E8', 0, '#E8F4FA', 0, '#E7B65C')] }),
+  S({ id: 'ferret', name: 'Ferret', back: ['earsTiny'], marks: ['ferretMask'], nose: 'cat', front: ['whiskers'], colors: [col('#F4ECE1', '#CDBBA7', '#FFFFFF', '#F3C6CF', '#5A4744', { body: '#CDBBA7' })] }),
+  S({ id: 'glider', name: 'Sugar Glider', back: ['earsMouse'], marks: ['foreheadStripe'], colors: [col('#DCD5EC', '#CFC6E6', '#FFF8F2', '#FFC2D6', '#6F6390'), col('#E6E1DA', '#D9D2C9', '#FFFFFF', '#FFC2D6', '#6B5E55')] }),
 ];
 const SP = Object.fromEntries(SPECIES.map(s => [s.id, s]));
 const PASTELS = [
@@ -473,11 +480,13 @@ const EGG_COMMON = [['#FFD6E4', '#FF9FC2'], ['#CDEBFF', '#7CC4F5'], ['#D9F5CF', 
 const EGG_RARE = [['#7B6CF6', '#FFD25A'], ['#2BB7A9', '#FFF3B0'], ['#FF6F9F', '#FFF0F5'], ['#4D96FF', '#FFE27A'], ['#3F3D6B', '#FFD25A']];
 
 /* ---------- creature from seed ---------- */
-function creature(seed) {
+const SPECIES_V1 = 31; // friends saved before new kinds were added keep their original animal
+function creature(seed, ver = 2) {
   const r = mulberry32(seed);
   const roll = r();
   const rarity = roll < 0.04 ? 'golden' : roll < 0.22 ? 'rare' : 'common';
-  const sp = SPECIES[Math.floor(r() * SPECIES.length)];
+  const list = ver >= 2 ? SPECIES : SPECIES.slice(0, SPECIES_V1);
+  const sp = list[Math.floor(r() * list.length)];
   let c = Object.assign({}, pick(r, sp.colors));
   const pastel = pick(r, PASTELS);
   if (rarity === 'rare') {
@@ -534,6 +543,69 @@ function bodySVG(c) {
   const f = c.col.face, inner = c.col.inner, ol = `stroke="${shade(f, .72)}" stroke-opacity=".55" stroke-width="2.5"`;
   return ell(100, 112, 40, 30, f, 0, ol) + (inner && inner !== f ? ell(100, 118, 25, 19, inner, 0, 'opacity=".9"') : '');
 }
+/* ---------- full-body chibi: tail, body, feet, arms, then the head on top ---------- */
+const TAIL = { kitten: 'cat', puppy: 'dog', bunny: 'puff', bear: 'stub', panda: 'stub', fox: 'fox', chipmunk: 'bushy', hamster: 'stub',
+  mouse: 'thin', piglet: 'curly', calf: 'tuft', lamb: 'stub', lion: 'tuft', tiger: 'striped', monkey: 'monkey', koala: 'stub', elephant: 'tuft',
+  raccoon: 'ringed', owlet: 'feather', chick: 'feather', bluebird: 'feather', penguin: 'feather', duckling: 'feather', frog: 'none', hedgehog: 'stub',
+  unicorn: 'rainbow', dino: 'dino', axolotl: 'fin', seal: 'fin', otter: 'otter', fawn: 'puff', parakeet: 'longfeather', turtle: 'stub', ferret: 'ferret', glider: 'glider' };
+const FEET = { owlet: 'bird', chick: 'bird', bluebird: 'bird', penguin: 'bird', duckling: 'bird', calf: 'hoof', lamb: 'hoof', fawn: 'hoof', unicorn: 'hoof', frog: 'frog', seal: 'flipper', parakeet: 'bird' };
+function tailSVG(c) {
+  const f = c.col.body || c.col.face, m = c.col.mark, inner = c.col.inner, t = TAIL[c.sp.id] || 'stub';
+  switch (t) {
+    case 'cat': return line('M124,152 C152,154 156,124 142,108', f, 10) + line('M146,116 C145,112 143,109 142,108', shade(f, .85), 10);
+    case 'dog': return line('M126,148 Q144,144 142,124', f, 10);
+    case 'puff': return circ(131, 150, 10, inner === f ? '#FFFFFF' : (c.sp.id === 'fawn' ? '#FFF4E6' : '#FFFFFF'));
+    case 'fox': return ell(140, 136, 13, 26, f, 32) + ell(150, 117, 8.5, 9.5, '#FFF6EC', 32);
+    case 'bushy': return ell(136, 122, 15, 32, f, 14) + line('M138,96 Q144,120 134,148', m, 4);
+    case 'ringed': return ell(138, 132, 11, 27, f, 28) + [0, 1, 2].map(i => ell(138 + (i - 1) * 7.5, 132 - (i - 1) * 14, 9.6, 3.6, m, 28 - 90)).join('');
+    case 'thin': return line('M124,158 C156,166 162,132 146,126', '#F4A9BC', 4);
+    case 'curly': return line('M127,146 c9,-1 10,-11 3,-12 c-6,-1 -6,8 1,8', shade(f, .85), 4);
+    case 'tuft': return line('M126,150 Q148,152 150,128', f, 6) + circ(150, 124, 7.5, c.sp.id === 'lion' ? m : shade(f, .7));
+    case 'striped': return line('M124,152 C152,154 156,124 142,108', f, 11) + line('M142,120 L152,123', m, 3.5) + line('M138,132 L150,140', m, 3.5) + line('M140,108 L148,104', m, 3.5);
+    case 'monkey': return line('M126,152 C162,154 160,112 142,112 C131,112 133,126 141,124', f, 6);
+    case 'feather': return poly([[120, 150], [142, 162], [138, 146]], shade(f, .85), 5) + poly([[122, 146], [144, 150], [136, 138]], f, 5);
+    case 'fin': return ell(134, 156, 15, 7, c.sp.id === 'axolotl' ? m : shade(f, .85), -24);
+    case 'dino': return path('M118,150 Q150,166 170,138 Q152,152 120,136Z', f) + poly([[146, 150], [152, 140], [156, 149]], m, 3) + poly([[158, 145], [164, 137], [166, 144]], m, 3);
+    case 'rainbow': return ['#FF9EC7', '#C9A7FF', '#8CD3FF', '#9BE7C9'].map((k, i) => line(`M124,${144 + i * 3} C${146 + i * 2},${150 + i * 3} ${150 + i * 3},${126 + i * 4} ${142 + i * 2},${112 + i * 5}`, k, 5)).join('');
+    case 'otter': return ell(136, 154, 9, 20, f, -50);
+    case 'longfeather': return poly([[118, 150], [150, 178], [146, 160]], shade(f, .8), 5) + poly([[120, 146], [158, 168], [148, 150]], f, 5);
+    case 'ferret': return line('M124,154 Q148,164 162,150', f, 11) + line('M155,156 Q159,153 162,150', shade(f, .55), 11);
+    case 'glider': return ell(138, 128, 13, 31, f, 16) + ell(146, 100, 8.5, 9, m, 16);
+    case 'none': return '';
+    default: return circ(128, 152, 7, f);
+  }
+}
+function bodySVGFull(c, u) {
+  const sp = c.sp, col = c.col, f = sp.id === 'lamb' ? col.mark : (col.body || col.face), inner = col.inner, feet = FEET[sp.id] || 'paw';
+  const limb = sp.id === 'lamb' ? col.face : sp.id === 'panda' ? col.mark : f;
+  const edge = k => `stroke="${shade(k, .6)}" stroke-opacity=".7" stroke-width="1.8"`;
+  let s = tailSVG(c);
+  if (sp.id === 'turtle') {   // little legs peeking out from a round shell
+    const leg = col.face, sh = col.mark;
+    s += both(k => ell(100 + k * 24, 161, 10, 7.5, leg)) + both(k => ell(100 + k * 37, 136, 10, 7, leg, -k * 25));
+    s += ell(100, 143, 41, 27, '#F2E3A6') + ell(100, 137, 38, 25, shade(sh, .88)) + ell(98, 134, 36, 23, sh);
+    s += ell(99, 131, 12, 9, shade(sh, 1.12)) + both(k => ell(99 + k * 22, 136, 8.5, 9, shade(sh, 1.12), k * 15)) + both(k => ell(99 + k * 11, 148, 8.5, 5.5, shade(sh, 1.12)));
+    return s;
+  }
+  if (sp.id === 'glider') s += both(k => path(`M${100 + k * 22},116 Q${100 + k * 54},128 ${100 + k * 36},166 L${100 + k * 16},156Z`, col.inner, edge(f)) + line(`M${100 + k * 24},120 Q${100 + k * 48},134 ${100 + k * 34},162`, f, 5));
+  // feet (behind the body's bottom edge)
+  if (feet === 'bird') s += both(k => { const x = 100 + k * 14; return ell(x, 162, 10, 5.5, '#F7A531') + line(`M${x - 5},163 L${x - 7},167 M${x},164 L${x},168 M${x + 5},163 L${x + 7},167`, '#E08A1E', 2); });
+  else if (feet === 'hoof') s += both(k => { const x = 100 + k * 15; return ell(x, 160, 10, 9, limb) + ell(x, 166, 9.5, 4.5, shade(limb, .55)); });
+  else if (feet === 'frog') s += both(k => { const x = 100 + k * 20; return ell(x, 162, 15, 7, shade(f, .92)) + [-1, 0, 1].map(t => circ(x + k * 6 + t * 5, 166, 2.8, shade(f, .92))).join(''); });
+  else if (feet === 'flipper') s += both(k => ell(100 + k * 17, 162, 14, 6, shade(f, .85), k * 12));
+  else s += both(k => { const x = 100 + k * 15; return ell(x, 161, 11.5, 8.5, limb) + circ(x - 4.5, 159, 2, '#FF9DB8') + circ(x, 157.8, 2, '#FF9DB8') + circ(x + 4.5, 159, 2, '#FF9DB8') + ell(x, 163.5, 4, 2.8, '#FF9DB8'); });
+  // round body with soft two-tone shading and a lighter belly
+  s += `<clipPath id="bc${u}"><ellipse cx="100" cy="134" rx="31" ry="29"/></clipPath>` + ell(100, 134, 31, 29, shade(f, .9)) +
+    `<g clip-path="url(#bc${u})">${ell(97, 130, 31, 29, f)}${inner && inner !== f && sp.id !== 'lamb' && sp.id !== 'calf' ? ell(100, 141, 19, 18, inner, 0, 'opacity=".95"') : ''}</g>`;
+  if (sp.id === 'lamb') s += [[78, 120], [122, 120], [74, 138], [126, 138], [86, 156], [114, 156]].map(([x, y]) => circ(x, y, 8, col.mark)).join('');
+  // arms: wings for birds, little paws held in front of the tummy for everyone else
+  if (sp.bird || sp.id === 'seal') s += both(k => ell(100 + k * 29, 134, 9, 18, shade(f, .9), -k * 18, edge(f)));
+  else s += both(k => { const x = 100 + k * 17; return ell(x, 129, 8.5, 11.5, limb, k * 38, edge(limb)) + (sp.id === 'panda' ? '' : circ(x + k * 1.5, 135, 2, '#FF9DB8', 'opacity=".8"')); });
+  return s;
+}
+function fullAnimalSVG(c, u) {
+  return bodySVGFull(c, u) + `<g transform="translate(100,74) scale(.76) translate(-100,-110)">${headSVG(c, u)}</g>`;
+}
 function pawsSVG(c) {
   const f = c.col.face, ol = '';
   return both(s => {
@@ -568,7 +640,7 @@ function defsFor(u) {
 const SPARKS = () => spark(22, 30, 9, '#FFC33D') + spark(180, 44, 7, '#FFC33D') + spark(176, 150, 10, '#FFC33D') + spark(24, 138, 6, '#FFC33D') + spark(150, 2, 6, '#FFC33D');
 function cardSVG(c) {
   const u = 'c' + (++UID);
-  return `<svg viewBox="-6 -58 212 248" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${fullName(c)}">${defsFor(u)}${c.rarity === 'golden' ? SPARKS() : ''}<g filter="url(#ol${u})"><g transform="translate(0,-52)">${headSVG(c, u)}</g></g><g filter="url(#ol${u})"><g clip-path="url(#cb${u})">${eggArt(c.egg, u)}</g></g>${line(ZIGD, 'rgba(59,42,64,.35)', 2.5)}<g filter="url(#ol${u})">${pawsSVG(c)}</g></svg>`;
+  return `<svg viewBox="-6 -14 212 204" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${fullName(c)}">${defsFor(u)}${c.rarity === 'golden' ? SPARKS() : ''}<g filter="url(#ol${u})"><g clip-path="url(#cb${u})">${eggArt(c.egg, u)}</g></g>${line(ZIGD, 'rgba(59,42,64,.35)', 2.5)}<g filter="url(#ol${u})">${fullAnimalSVG(c, u)}</g></svg>`;
 }
 function eggSceneSVG(c) {
   const u = 'e' + (++UID);
@@ -577,9 +649,9 @@ function eggSceneSVG(c) {
     .map((d, i) => `<path class="crack" data-lv="${i + 1}" d="${d}" fill="none" stroke="#3A2B45" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
   // both shell halves share one outline, so the seam stays invisible until the egg cracks
   return `${defsFor(u)}<g class="sparks">${c.rarity === 'golden' ? SPARKS() : ''}</g><g class="hopper"><g class="wobbler w1">` +
-    `<g class="animal"><g class="bob"><g filter="url(#ol${u})"><g transform="translate(0,-52)">${headSVG(c, u)}</g></g></g></g>` +
     `<g filter="url(#ol${u})"><g clip-path="url(#cb${u})">${art}</g><g class="shell-top"><g clip-path="url(#ct${u})">${art}</g></g></g>` +
-    `<g class="rim">${line(ZIGD, 'rgba(59,42,64,.35)', 2.5)}</g><g class="paws"><g filter="url(#ol${u})">${pawsSVG(c)}</g></g>` +
+    `<g class="rim">${line(ZIGD, 'rgba(59,42,64,.35)', 2.5)}</g>` +
+    `<g class="animal"><g class="bob"><g filter="url(#ol${u})">${fullAnimalSVG(c, u)}</g></g></g>` +
     `<g class="cracks" clip-path="url(#ce${u})">${cracks}</g></g></g>`;
 }
 
@@ -690,8 +762,8 @@ function cLoop() {
 
 /* ---------- friends collection ---------- */
 const getFriends = () => { const f = store.get('hl.friends', []); return Array.isArray(f) ? f : []; };
-function addFriend(seed, mode) { const f = getFriends(); f.push({ s: seed, t: Date.now(), m: mode }); store.set('hl.friends', f); return f; }
-function kindsFound(f) { return new Set(f.map(x => creature(x.s).sp.id)); }
+function addFriend(seed, mode) { const f = getFriends(); f.push({ s: seed, t: Date.now(), m: mode, v: 2 }); store.set('hl.friends', f); return f; }
+function kindsFound(f) { return new Set(f.map(x => creature(x.s, x.v || 1).sp.id)); }
 
 /* ---------- wake lock ---------- */
 let wl = null;
@@ -965,7 +1037,7 @@ $('#tiles').innerHTML = TOOLS.map(t => t.live
 })();
 function renderHome() {
   const f = getFriends().slice(-10).reverse();
-  $('#shelf').innerHTML = f.length ? f.map(x => `<div class="mini">${cardSVG(creature(x.s))}</div>`).join('')
+  $('#shelf').innerHTML = f.length ? f.map(x => `<div class="mini">${cardSVG(creature(x.s, x.v || 1))}</div>`).join('')
     : `<p class="empty">No friends yet — finish a timer to hatch your first egg!</p>`;
   $('#see-all').classList.toggle('hidden', !f.length);
   document.title = 'Hatchling — little tools for little routines';
@@ -974,7 +1046,7 @@ function renderHome() {
 /* ---------- friends view ---------- */
 function renderFriends() {
   const f = getFriends();
-  const cs = f.map(x => Object.assign(creature(x.s), { t: x.t, m: x.m })).reverse();
+  const cs = f.map(x => Object.assign(creature(x.s, x.v || 1), { t: x.t, m: x.m })).reverse();
   const kinds = new Set(cs.map(c => c.sp.id)).size;
   $('#stats').innerHTML = `<div class="stat"><b>${cs.length}</b><span>hatched</span></div><div class="stat"><b>${kinds}/${SPECIES.length}</b><span>kinds found</span></div><div class="stat"><b>${cs.filter(c => c.rarity === 'rare').length}</b><span>rare</span></div><div class="stat"><b>${cs.filter(c => c.rarity === 'golden').length}</b><span>golden</span></div>`;
   $('#grid').innerHTML = cs.map((c, i) => `<button class="fcard ${c.rarity}" data-i="${i}">${cardSVG(c)}<div class="nm">${c.name}</div><div class="kd">${kindName(c)}</div></button>`).join('');
