@@ -78,6 +78,11 @@ a.tile:active{transform:scale(.98)}
 .tok.gone{opacity:.15;transform:scale(.7)}
 .tok.popping{animation:tokpop .45s ease-out}
 @keyframes tokpop{0%{transform:scale(1.4)}100%{transform:scale(.7)}}
+.tok.blink{animation:tokblink .7s ease-in-out infinite}
+.tok.blink.fast{animation-duration:.28s}
+.paused .tok.blink{animation-play-state:paused;opacity:1}
+@keyframes tokblink{0%,100%{opacity:1;filter:brightness(1)}50%{opacity:.25;filter:brightness(1.6)}}
+@media (prefers-reduced-motion:reduce){.tok.blink{animation:none}}
 .st-tokens #prog,.st-tokens #ticks,.st-tokens #marker,.st-wedge #prog,.st-wedge #ticks,.st-wedge #marker{display:none}
 .st-tokens .track{stroke:#F7EFE6}
 .iconbtn[aria-expanded="true"]{background:#EDE6FF}
@@ -826,6 +831,8 @@ function setDeco(p) {
     const f = Math.max(0, Math.min(1, left - i));
     const state = f <= 0 ? 'gone' : f < 1 ? 'cur' : 'full';
     if (state === 'cur') el.style.transform = `scale(${(.65 + .35 * f).toFixed(3)})`;
+    el.classList.toggle('blink', state === 'cur' && T.state === 'running'); // the shape about to go twinkles
+    el.classList.toggle('fast', state === 'cur' && f < .3);
     if (state !== tokState[i]) {
       if (state === 'gone') { el.style.transform = ''; el.classList.add('gone', 'popping'); setTimeout(() => el.classList.remove('popping'), 460); }
       else if (state === 'full') { el.classList.remove('gone'); el.style.transform = ''; }
