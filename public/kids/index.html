@@ -67,7 +67,19 @@ a.tile:active{transform:scale(.98)}
 .bar h1{margin:0;font-size:26px;font-weight:600;text-align:center;flex:1}
 #v-timer .bar{display:grid;grid-template-columns:1fr auto 1fr}
 #v-timer .bar h1{white-space:nowrap}
-.hdr-btns{display:flex;gap:8px;justify-self:end}
+.hdr-btns{display:flex;gap:6px;justify-self:end}
+#v-timer .iconbtn{width:46px;height:46px;border-radius:16px}
+#v-timer .bar h1{font-size:clamp(20px,5.6vw,26px)}
+.style-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.style-opt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 8px;border-radius:16px;background:#F7F3FF;font-size:13px;font-weight:500;color:var(--ink)}
+.style-opt svg{width:44px;height:44px}
+.style-opt.on{background:var(--grape);color:#fff}
+.tok{transform-box:fill-box;transform-origin:center;transition:transform .45s cubic-bezier(.3,1.6,.5,1),opacity .45s}
+.tok.gone{opacity:.15;transform:scale(.7)}
+.tok.popping{animation:tokpop .45s ease-out}
+@keyframes tokpop{0%{transform:scale(1.4)}100%{transform:scale(.7)}}
+.st-tokens #prog,.st-tokens #ticks,.st-tokens #marker,.st-wedge #prog,.st-wedge #ticks,.st-wedge #marker{display:none}
+.st-tokens .track{stroke:#F7EFE6}
 .iconbtn[aria-expanded="true"]{background:#EDE6FF}
 .pop{position:absolute;right:18px;top:calc(max(18px,env(safe-area-inset-top)) + 62px);z-index:15;background:#fff;border-radius:22px;padding:14px 16px 16px;box-shadow:0 10px 30px rgba(58,43,69,.18);text-align:left;animation:rise .2s ease-out;width:min(300px,calc(100vw - 36px))}
 .pop-title{font-weight:600;color:var(--ink2);font-size:15px;margin-bottom:8px}
@@ -202,10 +214,15 @@ a.tile:active{transform:scale(.98)}
     <a href="#" class="iconbtn" aria-label="Back to all tools"><svg viewBox="0 0 24 24" fill="none" stroke="#3A2B45" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
     <h1 id="t-title">Brush Time</h1>
     <div class="hdr-btns">
+      <button id="styleBtn" class="iconbtn" aria-label="Choose timer shapes" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 2.5l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7z" fill="#FFC93D" stroke="#3A2B45" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
       <button id="songsBtn" class="iconbtn" aria-label="Choose music" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="#3A2B45" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3" fill="#C9B6FF"/><circle cx="17" cy="16" r="3" fill="#C9B6FF"/></svg></button>
       <button id="mute" class="iconbtn" aria-label="Volume" aria-expanded="false"></button>
     </div>
   </header>
+  <div class="pop hidden" id="stylePop" role="dialog" aria-label="Timer shapes">
+    <div class="pop-title">Timer shapes</div>
+    <div id="styles" class="style-grid"></div>
+  </div>
   <div class="pop hidden" id="songPop" role="dialog" aria-label="Music">
     <div class="pop-title">♪ Music</div>
     <div id="songs" class="song-list"></div>
@@ -227,9 +244,11 @@ a.tile:active{transform:scale(.98)}
         </linearGradient>
       </defs>
       <circle cx="150" cy="150" r="146" fill="#FFFDF8"/>
+      <path id="wedge" d="" fill="#FFB8CC"/>
       <circle class="track" cx="150" cy="150" r="128" fill="none" stroke="#F4E8DA" stroke-width="18"/>
       <circle id="prog" cx="150" cy="150" r="128" fill="none" stroke="url(#rg)" stroke-width="18" stroke-linecap="round" transform="rotate(-90 150 150)"/>
       <g id="ticks"></g>
+      <g id="deco"></g>
       <g id="marker"><circle r="13" fill="#fff" stroke="#FFC94D" stroke-width="4"/><path d="M0,-6 L1.8,-1.8 6,0 1.8,1.8 0,6 -1.8,1.8 -6,0 -1.8,-1.8Z" fill="#FF8DBE"/></g>
       <svg id="eggbox" x="50" y="50" width="200" height="200" viewBox="0 0 200 200" overflow="visible"></svg>
     </svg>
@@ -677,7 +696,81 @@ const prog = $('#prog'), marker = $('#marker'), timeEl = $('#time'), stage = $('
 prog.setAttribute('stroke-dasharray', CIRC.toFixed(2));
 $('#ticks').innerHTML = [0, 90, 180, 270].map(a => { const t = (a - 90) * Math.PI / 180; return circ((150 + Math.cos(t) * R).toFixed(1), (150 + Math.sin(t) * R).toFixed(1), 3.2, '#fff', 'opacity=".9"'); }).join('');
 
+/* ---------- timer styles: ring, 12 tokens, or pie wedge ---------- */
+const STYLES = {
+  stars: { name: 'Stars' }, hearts: { name: 'Hearts' }, smiles: { name: 'Smiley faces' },
+  bubbles: { name: 'Bubbles' }, wedge: { name: 'Pie wedge' }, ring: { name: 'Rainbow ring' }
+};
+const NTOK = 12;
+const BUBBLE_COLORS = ['#FF8DBE', '#FF9F6B', '#FFC93D', '#B7E36B', '#5FD3A0', '#4CC9E8', '#6CA8FF', '#9C8CFF', '#C98CFF', '#FF8DE0', '#FF7A9A', '#FFB45C'];
+function tokenSVG(kind, x, y, i) {
+  if (kind === 'stars') return star(x, y, 15, 7, '#FFC93D') + star(x, y - 1, 7, 3.2, '#FFE38A');
+  if (kind === 'hearts') return heart(x, y + 1, 11, i % 2 ? '#FF6FA5' : '#FF8FB8');
+  if (kind === 'smiles') return circ(x, y, 13.5, '#FFD84D', 'stroke="#EDB52A" stroke-width="2"') + circ(x - 4.6, y - 3, 1.9, INK) + circ(x + 4.6, y - 3, 1.9, INK) +
+    line(`M${x - 6},${y + 3} Q${x},${y + 9} ${x + 6},${y + 3}`, INK, 2.2) + ell(x - 8, y + 3.5, 2.6, 1.6, '#FF8FAB', 0, 'opacity=".7"') + ell(x + 8, y + 3.5, 2.6, 1.6, '#FF8FAB', 0, 'opacity=".7"');
+  if (kind === 'bubbles') return circ(x, y, 12.5, BUBBLE_COLORS[i], 'opacity=".9"') + circ(x - 4, y - 4.5, 3.6, '#fff', 'opacity=".75"') + circ(x + 4.5, y + 4, 1.6, '#fff', 'opacity=".5"');
+  return '';
+}
+let STYLE = store.get('hl.style', 'stars'); if (!STYLES[STYLE]) STYLE = 'stars';
+let tokState = [];
+function buildDeco() {
+  const ring = $('#ring'); ring.classList.remove('st-ring', 'st-tokens', 'st-wedge');
+  const tokens = STYLE !== 'ring' && STYLE !== 'wedge';
+  ring.classList.add(tokens ? 'st-tokens' : 'st-' + STYLE);
+  $('#deco').innerHTML = tokens ? Array.from({ length: NTOK }, (_, i) => {
+    const a = (-90 + i * 360 / NTOK) * Math.PI / 180, x = +(150 + Math.cos(a) * R).toFixed(1), y = +(150 + Math.sin(a) * R).toFixed(1);
+    return `<g class="tok" id="tok${i}">${tokenSVG(STYLE, x, y, i)}</g>`;
+  }).join('') : '';
+  $('#wedge').setAttribute('d', '');
+  tokState = [];
+}
+function wedgePath(frac) {
+  const r = 118;
+  if (frac >= .999) return `M150,${150 - r} A${r},${r} 0 1,1 149.99,${150 - r}Z`;
+  if (frac <= .001) return '';
+  const a = (-90 + 360 * frac) * Math.PI / 180, x = 150 + Math.cos(a) * r, y = 150 + Math.sin(a) * r;
+  return `M150,150 L150,${150 - r} A${r},${r} 0 ${frac > .5 ? 1 : 0},1 ${x.toFixed(2)},${y.toFixed(2)}Z`;
+}
+function setDeco(p) {
+  if (STYLE === 'wedge') { $('#wedge').setAttribute('d', wedgePath(1 - p)); return; }
+  if (STYLE === 'ring') return;
+  const left = (1 - p) * NTOK; // like the ring and wedge: the last shape (just left of the top) goes first
+  for (let i = 0; i < NTOK; i++) {
+    const el = $('#tok' + i); if (!el) continue;
+    const f = Math.max(0, Math.min(1, left - i));
+    const state = f <= 0 ? 'gone' : f < 1 ? 'cur' : 'full';
+    if (state === 'cur') el.style.transform = `scale(${(.65 + .35 * f).toFixed(3)})`;
+    if (state !== tokState[i]) {
+      if (state === 'gone') { el.style.transform = ''; el.classList.add('gone', 'popping'); setTimeout(() => el.classList.remove('popping'), 460); }
+      else if (state === 'full') { el.classList.remove('gone'); el.style.transform = ''; }
+      else el.classList.remove('gone');
+      tokState[i] = state;
+    }
+  }
+}
+function celebrateDeco() {
+  if (STYLE === 'wedge') { $('#wedge').setAttribute('fill', '#FFD86B'); $('#wedge').setAttribute('d', wedgePath(1)); return; }
+  for (let i = 0; i < NTOK; i++) { const el = $('#tok' + i); if (!el) continue; el.style.transitionDelay = (i * 45) + 'ms'; el.classList.remove('gone'); el.style.transform = ''; tokState[i] = 'full'; setTimeout(() => { el.style.transitionDelay = ''; }, 1200); }
+}
+function paintStyles() {
+  $('#styles').innerHTML = Object.entries(STYLES).map(([k, s]) => {
+    let pv;
+    if (k === 'ring') pv = `<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="16" fill="none" stroke="#F4E8DA" stroke-width="6"/><path d="M22,6 A16,16 0 1,1 6.2,24.5" fill="none" stroke="#FF8DBE" stroke-width="6" stroke-linecap="round"/></svg>`;
+    else if (k === 'wedge') pv = `<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="17" fill="#F4E8DA"/><path d="M22,22 L22,5 A17,17 0 1,1 5,22Z" fill="#FFB8CC"/></svg>`;
+    else pv = `<svg viewBox="0 0 44 44">${tokenSVG(k, 22, 22, 3).replace(/stroke-width="2"/g, 'stroke-width="1.5"')}</svg>`;
+    return `<button class="style-opt${k === STYLE ? ' on' : ''}" data-style="${k}">${pv}<span>${s.name}</span></button>`;
+  }).join('');
+}
+function pickStyle(k) {
+  STYLE = k; store.set('hl.style', k); paintStyles(); buildDeco();
+  $('#wedge').setAttribute('fill', '#FFB8CC');
+  const p = T.state === 'running' ? 1 - Math.max(0, (T.endAt - performance.now()) / 1000) / T.total : T.state === 'paused' ? 1 - T.rem / T.total : T.state === 'done' || T.state === 'hatching' ? 1 : 0;
+  setRing(p);
+  if (T.state === 'done') celebrateDeco();
+}
+
 function setRing(p) {
+  setDeco(p);
   prog.style.transition = 'none';
   prog.style.strokeDashoffset = (CIRC * p).toFixed(2);
   prog.style.opacity = p >= .999 ? 0 : 1;
@@ -709,6 +802,7 @@ function newEgg(keep) {
   $('#eggbox').innerHTML = eggSceneSVG(T.c);
   T.crack = 0; T.wob = 1; T.step = -1; T.sec = -1;
   prog.setAttribute('stroke', 'url(#rg)');
+  buildDeco(); $('#wedge').setAttribute('fill', '#FFB8CC');
   setRing(0); timeEl.textContent = fmt(T.total); timeEl.classList.remove('urgent');
   $('#msg').textContent = idleMsg(T.c); setStep(-1);
 }
@@ -775,6 +869,7 @@ function hatch() {
     sfx.fanfare();
     prog.setAttribute('stroke', 'url(#rgold)');
     prog.style.opacity = 1; prog.style.transition = 'stroke-dashoffset 1s ease-out'; prog.style.strokeDashoffset = '0';
+    celebrateDeco();
     const b = stage.getBoundingClientRect(); burst(b.left + b.width / 2, b.top + b.height * .45, c.rarity === 'golden' ? 260 : 150);
   }, 950));
   T.hatchTimers.push(setTimeout(() => {
@@ -817,10 +912,12 @@ function togglePop(id, btn) {
   const pop = $('#' + id), open = pop.classList.contains('hidden');
   closePops(); if (open) { pop.classList.remove('hidden'); $(btn).setAttribute('aria-expanded', 'true'); }
 }
-function closePops() { ['songPop', 'volPop'].forEach(i => $('#' + i).classList.add('hidden')); ['#songsBtn', '#mute'].forEach(b => $(b).setAttribute('aria-expanded', 'false')); }
+function closePops() { ['songPop', 'volPop', 'stylePop'].forEach(i => $('#' + i).classList.add('hidden')); ['#songsBtn', '#mute', '#styleBtn'].forEach(b => $(b).setAttribute('aria-expanded', 'false')); }
 $('#mute').onclick = e => { e.stopPropagation(); togglePop('volPop', '#mute'); };
 $('#songsBtn').onclick = e => { e.stopPropagation(); togglePop('songPop', '#songsBtn'); };
-['#songPop', '#volPop'].forEach(p => $(p).addEventListener('click', e => e.stopPropagation()));
+$('#styleBtn').onclick = e => { e.stopPropagation(); togglePop('stylePop', '#styleBtn'); };
+$('#styles').onclick = e => { const b = e.target.closest('.style-opt'); if (b) pickStyle(b.dataset.style); };
+['#songPop', '#volPop', '#stylePop'].forEach(p => $(p).addEventListener('click', e => e.stopPropagation()));
 document.addEventListener('click', closePops);
 $('#muteToggle').onclick = () => { muted = !muted; store.set('hl.muted', muted); paintMute(); applyVolume(); paintVol(); if (!muted) sfx.chime(); };
 document.addEventListener('visibilitychange', () => {
@@ -898,6 +995,7 @@ function route() {
 window.addEventListener('hashchange', route);
 paintMute();
 paintVol();
+paintStyles();
 route();
 
 // handy for tinkering in the browser console
