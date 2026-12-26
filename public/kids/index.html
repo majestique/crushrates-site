@@ -160,6 +160,19 @@ a.tile:active{transform:scale(.98)}
 @keyframes hop{40%{transform:translateY(-16px) scaleY(1.04)}}
 .shell-top{transform-origin:50% 100%;transition:transform .9s cubic-bezier(.2,.8,.3,1),opacity .9s}
 .hatched .shell-top{transform:translate(-40px,-170px) rotate(-70deg);opacity:0}
+.hatched .shell-top.rk-l{transform:translate(-95px,-80px) rotate(-75deg);opacity:0}
+.hatched .shell-top.rk-r{transform:translate(95px,-90px) rotate(80deg);opacity:0}
+.whl{transform-box:fill-box;transform-origin:center}
+.hatched .bob.tk{animation:drive 3.2s ease-in-out 1.1s infinite}
+.hatched .bob.tk .whl{animation:roll 3.2s ease-in-out 1.1s infinite}
+@keyframes drive{25%{transform:translateX(6px)}75%{transform:translateX(-6px)}}
+@keyframes roll{25%{transform:rotate(30deg)}75%{transform:rotate(-30deg)}}
+.sup-btn{display:none;position:absolute;bottom:0;width:50px;height:50px;border-radius:17px;background:#fff;box-shadow:var(--shadow);padding:6px;border:3px solid transparent;opacity:.75}
+.sup-btn svg{width:100%;height:100%;display:block}
+.sup-btn.on{border-color:var(--grape);opacity:1}
+.sup-btn:active{transform:scale(.93)}
+.choosing .sup-btn{display:block}
+.sup-egg{left:0}.sup-rock{right:0}
 .animal{opacity:0;transform-origin:50% 100%;transform:translateY(46px) scale(.6);transition:transform .7s cubic-bezier(.3,1.7,.5,1) .2s,opacity .25s .2s}
 .hatched .animal{opacity:1;transform:none}
 .bob{transform-origin:50% 100%}
@@ -170,7 +183,7 @@ a.tile:active{transform:scale(.98)}
 .hatched .cracks{opacity:0}
 .crack{stroke-dasharray:320;stroke-dashoffset:320;transition:stroke-dashoffset .5s ease-out}
 .crack.on{stroke-dashoffset:0}
-@media (prefers-reduced-motion:reduce){.w1,.w2,.w3,.shake,.hatched .bob,.mouth .q.on{animation:none}}
+@media (prefers-reduced-motion:reduce){.w1,.w2,.w3,.shake,.hatched .bob,.hatched .bob.tk,.hatched .bob.tk .whl,.mouth .q.on{animation:none}}
 
 /* ---------- friends ---------- */
 .stats{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:10px 0 18px}
@@ -261,6 +274,8 @@ a.tile:active{transform:scale(.98)}
       <g id="marker"><circle r="13" fill="#fff" stroke="#FFC94D" stroke-width="4"/><path d="M0,-6 L1.8,-1.8 6,0 1.8,1.8 0,6 -1.8,1.8 -6,0 -1.8,-1.8Z" fill="#FF8DBE"/></g>
       <svg id="eggbox" x="50" y="50" width="200" height="200" viewBox="0 0 200 200" overflow="visible"></svg>
     </svg>
+    <button class="sup-btn sup-egg" data-sup="egg" aria-label="Hatch an animal from an egg"></button>
+    <button class="sup-btn sup-rock" data-sup="rock" aria-label="Crack a tank out of a rock"></button>
   </div>
 
   <div id="info">
@@ -572,6 +587,7 @@ function headSVG(c, u) {
   return s;
 }
 function shade(hex, k) { const n = parseInt(hex.slice(1), 16); const f = v => Math.max(0, Math.min(255, Math.round(v * k))); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => f(v).toString(16).padStart(2, '0')).join(''); }
+function tint(hex, k) { const n = parseInt(hex.slice(1), 16), f = v => Math.round(v + (255 - v) * k); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => f(v).toString(16).padStart(2, '0')).join(''); }
 function bodySVG(c) {
   const f = c.col.face, inner = c.col.inner, ol = `stroke="${shade(f, .72)}" stroke-opacity=".55" stroke-width="2.5"`;
   return ell(100, 112, 40, 30, f, 0, ol) + (inner && inner !== f ? ell(100, 118, 25, 19, inner, 0, 'opacity=".9"') : '');
@@ -654,6 +670,7 @@ function bodySVGFull(c, u) {
   return s;
 }
 function fullAnimalSVG(c, u) {
+  if (c.tank) return tankSVG(c, u);
   return bodySVGFull(c, u) + `<g transform="translate(100,74) scale(.76) translate(-100,-110)">${headSVG(c, u)}</g>`;
 }
 function pawsSVG(c) {
@@ -670,6 +687,7 @@ const ZIGD = 'M' + ZIG.map(p => p.join(',')).join(' L');
 const CLIP_T = '0,0 200,0 200,118 ' + ZIG.slice().reverse().map(p => p[0] + ',' + (p[1] + 2)).join(' ') + ' 0,120'; // overlaps the bottom half slightly so no seam shows
 const CLIP_B = '0,118 ' + ZIG.map(p => p.join(',')).join(' ') + ' 200,116 200,210 0,210';
 function eggArt(t, u) {
+  if (t.rock) return rockArt(t, u);
   let pat = '';
   if (t.pattern === 'spots') pat = [[70, 66, 10], [122, 54, 7], [134, 96, 12], [80, 112, 8], [58, 148, 11], [120, 150, 9], [100, 84, 5], [96, 172, 6]].map(([x, y, r]) => circ(x, y, r, t.accent)).join('');
   else if (t.pattern === 'zig') pat = path('M30,96 L46,84 L62,96 L78,84 L94,96 L110,84 L126,96 L142,84 L158,96 L174,84 L174,102 L158,114 L142,102 L126,114 L110,102 L94,114 L78,102 L62,114 L46,102 L30,114Z', t.accent) + [[60, 140], [100, 150], [140, 140], [80, 168], [120, 168], [100, 56]].map(([x, y]) => circ(x, y, 4.5, t.accent)).join('');
@@ -681,18 +699,133 @@ function eggArt(t, u) {
   return path(EGG, fill) + `<g clip-path="url(#ce${u})">${pat}${ell(146, 140, 46, 70, '#3A2B45', 0, 'opacity=".07"')}</g>` +
     ell(72, 72, 9, 19, '#fff', 22, 'opacity=".6"') + circ(84, 46, 3.5, '#fff', 'opacity=".6"') + path(EGG, 'none', 'stroke="rgba(58,43,69,.2)" stroke-width="2.5"');
 }
+/* ---------- rocks and toy tanks (our own designs) ---------- */
+const ROCK = 'M72,42 L106,33 L138,48 L160,84 L169,122 L158,162 L128,183 L72,184 L41,166 L31,126 L43,80Z';
+const ROCK_COMMON = [['#B4B2BD', '#8D8A99'], ['#C9A888', '#A07E60'], ['#9DB2C4', '#728A9F'], ['#D49A82', '#AC705A'], ['#A9B79A', '#7E9070']];
+const ROCK_RARE = [['#8E7CE6', '#5E4CC0'], ['#3FB6B0', '#24857F'], ['#E77BA8', '#B94E7E']];
+function rockArt(t, u) {
+  const base = t.gold ? `url(#gd${u})` : t.base, dk = t.gold ? '#D9971E' : t.accent, lt = t.gold ? '#FFF6C8' : tint(t.base, .3);
+  let o = path(ROCK, base) + `<g clip-path="url(#ce${u})">` +
+    path('M72,42 L106,33 L98,66 L62,78 L43,80Z', lt, 'opacity=".85"') + path('M106,33 L138,48 L130,80 L98,66Z', lt, 'opacity=".4"') +
+    path('M138,48 L160,84 L169,122 L142,116 L130,80Z', dk, 'opacity=".45"') + path('M169,122 L158,162 L128,183 L118,152 L142,116Z', dk, 'opacity=".75"') +
+    path('M41,166 L72,184 L128,183 L118,152 L70,158Z', dk, 'opacity=".5"') +
+    line('M62,78 L98,66 L130,80 L142,116 L118,152 L70,158 L41,166', shade(t.gold ? '#D9971E' : t.accent, .9), 2);
+  if (t.pattern === 'gems') o += [[62, 112, 11], [104, 104, 14], [88, 138, 9], [138, 140, 10], [112, 54, 7]].map(([x, y, r]) =>
+    poly([[x, y - r], [x + r * .7, y - r * .2], [x + r * .45, y + r * .8], [x - r * .45, y + r * .8], [x - r * .7, y - r * .2]], '#F4EEFF', 2) + poly([[x, y - r], [x + r * .7, y - r * .2], [x, y + r * .8]], '#CDBBFF')).join('');
+  else if (t.pattern === 'sparkle') o += [[68, 100, 8], [112, 100, 10], [92, 136, 7], [140, 130, 7]].map(([x, y, r]) => spark(x, y, r, '#FFFDF0', 'opacity=".95"')).join('');
+  else o += [[60, 104, 4], [72, 124, 2.6], [94, 90, 3], [112, 118, 4], [88, 146, 3], [126, 98, 2.4], [54, 142, 3], [104, 170, 3]].map(([x, y, r]) => circ(x, y, r, dk, 'opacity=".7"')).join('');
+  if (t.moss) o += path('M66,40 L106,30 L142,46 L146,60 Q136,70 128,58 Q118,72 108,56 Q98,70 86,56 Q74,68 64,58 L56,62Z', '#8CC96B') + path('M66,40 L106,30 L142,46 L140,50 L106,39 L70,48Z', '#B4E394');
+  return o + '</g>';
+}
+const RUBBLE = t => { const b = t.gold ? '#FFD54F' : t.base, d = t.gold ? '#D9971E' : t.accent; return [[24, 166, 9], [180, 167, 8], [166, 172, 5], [40, 173, 5]].map(([x, y, r]) => poly([[x - r, y + r * .6], [x - r * .6, y - r * .6], [x + r * .3, y - r * .8], [x + r, y + r * .1], [x + r * .7, y + r * .7]], b, 1.5) + poly([[x + r * .3, y - r * .8], [x + r, y + r * .1], [x + r * .7, y + r * .7], [x + r * .1, y + r * .5]], d)).join(''); };
+
+const TANKS = [
+  { id: 'tank-track', name: 'Track Tank', run: 'track', top: 'box', gun: 'long', extra: ['antenna', 'drum'] },
+  { id: 'tank-monster', name: 'Monster Wheel Tank', run: 'big', top: 'box', gun: 'long', extra: ['lights'], lift: 12 },
+  { id: 'tank-scout', name: 'Scout Tank', run: 'wheels', top: 'dome', gun: 'short', extra: ['antenna'] },
+  { id: 'tank-heavy', name: 'Heavy Tank', run: 'track', top: 'slab', gun: 'double', extra: ['skirt', 'antenna'] },
+  { id: 'tank-plow', name: 'Snowplow Tank', run: 'track', top: 'dome', gun: 'short', extra: ['plow', 'beacon'] },
+  { id: 'tank-radar', name: 'Radar Tank', run: 'wheels', top: 'slab', gun: 'long', extra: ['radar'] },
+  { id: 'tank-half', name: 'Half-Track Tank', run: 'half', top: 'box', gun: 'short', extra: ['flag', 'drum'] },
+  { id: 'tank-mini', name: 'Mini Tank', run: 'track', top: 'dome', gun: 'stubby', extra: ['key'], scale: .74 }
+];
+const TANK_COLORS = ['#6CC067', '#FFC93D', '#58A9EE', '#F2706B', '#FF9B52', '#45C4B5', '#A58BF0', '#F58DBB', '#C9B27C'];
+const TANK_NAMES = ['Rumble', 'Boomer', 'Rocky', 'Turbo', 'Clank', 'Bolt', 'Rusty', 'Gizmo', 'Tread', 'Chugger', 'Biggs', 'Rover', 'Sprocket', 'Diesel', 'Zoomer', 'Crash', 'Buster', 'Pebbles', 'Thunder', 'Wheelie', 'Scout', 'Max', 'Gus', 'Cogs', 'Moose', 'Ziggy', 'Dozer', 'Bumper', 'Nugget'];
+function tank(seed) {
+  const r = mulberry32(seed), roll = r(), rarity = roll < 0.04 ? 'golden' : roll < 0.22 ? 'rare' : 'common';
+  const sp = pick(r, TANKS), color = rarity === 'golden' ? '#FFCB3A' : pick(r, TANK_COLORS), deco = rarity === 'rare' ? 'camo' : rarity === 'golden' ? 'star' : pick(r, ['star', 'stripes', 'bolt', 'plain']);
+  const name = pick(r, TANK_NAMES);
+  const [b, a] = pick(r, rarity === 'rare' ? ROCK_RARE : ROCK_COMMON), moss = r() < .35;
+  const egg = rarity === 'golden' ? { rock: true, gold: true, pattern: 'sparkle' } : { rock: true, base: b, accent: a, pattern: rarity === 'rare' ? 'gems' : 'specks', moss: rarity === 'common' && moss };
+  return { seed, tank: true, rarity, sp, color, deco, name, egg, pastel: 'Camo' };
+}
+const TK = `stroke="#3B2A40" stroke-width="2.4" stroke-linejoin="round"`;
+const rrect = (x, y, w, h, r, fill, ex = TK) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" ${ex}/>`;
+function wheelSVG(x, y, r, hub, big) {
+  let o = circ(x, y, r, '#5B5767', TK);
+  if (big) for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; o += line(`M${(x + Math.cos(a) * r * .8).toFixed(1)},${(y + Math.sin(a) * r * .8).toFixed(1)} L${(x + Math.cos(a + .18) * r * .98).toFixed(1)},${(y + Math.sin(a + .18) * r * .98).toFixed(1)}`, '#3B2A40', 3); }
+  o += circ(x, y, r * .58, hub, TK) + circ(x, y, r * .2, '#3B2A40');
+  for (let i = 0; i < 5; i++) { const a = i * Math.PI * .4 - .6; o += circ((x + Math.cos(a) * r * .39).toFixed(1), (y + Math.sin(a) * r * .39).toFixed(1), Math.max(1, r * .07), '#3B2A40'); }
+  return `<g class="whl">${o}</g>`;
+}
+function treadSVG(x, w, hub, n) {
+  const y = 133, h = 35;
+  let o = rrect(x, y, w, h, 17, '#6A6677') + `<rect x="${x + 2.5}" y="${y + 2.5}" width="${w - 5}" height="${h - 5}" rx="15" fill="none" stroke="#3B2A40" stroke-width="5" stroke-dasharray="2.4 6.4" class="cleat"/>` + rrect(x + 6, y + 6, w - 12, h - 12, 11.5, '#474354', 'stroke="#3B2A40" stroke-width="1.6"');
+  for (let i = 0; i < n; i++) o += wheelSVG(+(x + 17 + i * (w - 34) / (n - 1)).toFixed(1), y + h / 2, 9.6, hub);
+  return o;
+}
+function tankSVG(c, u) {
+  const k = c.sp, f = c.rarity === 'golden' ? `url(#gd${u})` : c.color, col = c.color, dk = shade(col, .74), lt = tint(col, .38), hub = c.rarity === 'golden' ? '#FFF1B0' : '#DAD8E2';
+  const has = e => k.extra.includes(e), up = k.lift || 0;
+  // turret outlines: box, dome, slab
+  const TOP = { box: 'M56,103 L60,79 Q62,70 71,70 L110,70 Q120,70 124,80 L131,103Z', dome: 'M58,103 Q58,68 94,68 Q130,68 130,103Z', slab: 'M46,103 L52,84 Q55,76 64,76 L118,76 Q126,76 132,86 L140,103Z' }[k.top];
+  const HULL = 'M34,132 L40,110 Q42,102 50,102 L140,102 Q147,102 151,108 L164,132Z', topY = { box: 70, dome: 68, slab: 76 }[k.top];
+  let o = `<clipPath id="th${u}"><path d="${HULL}"/></clipPath><clipPath id="tt${u}"><path d="${TOP}"/></clipPath>`, t = '';
+  // things that stick up behind the turret
+  if (has('antenna')) t += line(`M64,${topY + 6} L56,${topY - 32}`, '#3B2A40', 2.6) + circ(56, topY - 34, 4, '#FF6B6B', TK);
+  if (has('flag')) t += line(`M66,${topY + 6} L66,${topY - 34}`, '#3B2A40', 2.8) + path(`M66,${topY - 34} L42,${topY - 27} L66,${topY - 18}Z`, '#FF6FA5', TK);
+  if (has('radar')) t += line(`M78,${topY + 2} L78,${topY - 14}`, '#3B2A40', 4) + line(`M75,${topY - 24} L88,${topY - 40}`, '#3B2A40', 2.4) + path(`M57,${topY - 38} A22,22 0 0 0 92,${topY - 11} Z`, '#E9EEF5', TK) + circ(89, topY - 41, 3.6, '#FF6B6B', TK);
+  // gun: a chunky toy barrel with a soft rounded muzzle
+  const gun = (y, len, h) => rrect(122, y, len, h, 3, lt) + rrect(122, y + h * .55, len, h * .45, 2, dk, 'opacity=".45"') + rrect(122 + len - 3, y - 3.5, 13, h + 7, 5, f) + ell(122 + len + 8.5, y + h / 2, 2.6, h * .34, '#3B2A40');
+  t += { long: gun(82, 48, 11), short: gun(81, 30, 13), double: gun(80, 44, 8) + gun(93, 38, 8), stubby: gun(78, 18, 18) }[k.gun];
+  // turret with highlight, shadow and markings
+  t += path(TOP, f, TK) + `<g clip-path="url(#tt${u})">` + ell(78, topY + 2, 36, 9, '#fff', 0, 'opacity=".32"') + `<rect x="40" y="95" width="110" height="10" fill="${dk}" opacity=".5"/>`;
+  if (c.deco === 'camo') t += ell(70, 92, 13, 8, dk, 20, 'opacity=".85"') + ell(104, 78, 14, 7, lt, -15) + ell(118, 98, 12, 7, dk, 10, 'opacity=".85"');
+  if (c.deco === 'stripes') t += path('M104,60 L113,60 L103,106 L94,106Z', '#fff', 'opacity=".9"') + path('M118,60 L123,60 L113,106 L108,106Z', '#fff', 'opacity=".9"');
+  t += '</g>' + path(TOP, 'none', TK);
+  if (c.deco === 'star') t += star(94, 88, 9.5, 4.2, '#FFFFFF');
+  if (c.deco === 'bolt') t += poly([[98, 76], [85, 91], [93, 91], [90, 101], [104, 85], [95, 85]], '#FFF3A6', 1.5);
+  if (k.top !== 'dome') t += [0, 1, 2].map(i => line(`M${66 - i},${83 + i * 5} L${76 - i},${83 + i * 5}`, '#3B2A40', 2.2)).join('');
+  // hatch and roof bits
+  t += rrect(82, topY - 7, 25, 9, 4, dk);
+  if (has('beacon')) t += path(`M88,${topY - 7} Q88,${topY - 20} 95,${topY - 20} Q102,${topY - 20} 102,${topY - 7}Z`, '#FFB03A', TK) + line(`M80,${topY - 20} L76,${topY - 24} M110,${topY - 20} L114,${topY - 24} M95,${topY - 26} L95,${topY - 31}`, '#FFB03A', 3);
+  if (has('lights')) t += [66, 116].map(x => circ(x, topY - 3, 5.5, '#FFF3B0', TK)).join('');
+  if (has('key')) t += line('M58,92 L46,92', '#3B2A40', 4) + circ(41, 86, 6, '#FFD25A', TK) + circ(41, 98, 6, '#FFD25A', TK);
+  // hull
+  let h = path(HULL, f, TK) + `<g clip-path="url(#th${u})"><rect x="30" y="102" width="140" height="7" fill="#fff" opacity=".35"/><rect x="30" y="122" width="140" height="12" fill="${dk}" opacity=".6"/>` +
+    (c.deco === 'camo' ? ell(60, 116, 14, 7, dk, -12, 'opacity=".85"') + ell(100, 113, 15, 6, lt, 8) + ell(136, 124, 13, 7, dk, 0, 'opacity=".85"') : '') + '</g>' + path(HULL, 'none', TK) +
+    circ(150, 117, 5.8, '#FFF3B0', TK) + [66, 84, 120].map(x => circ(x, 115, 1.7, '#3B2A40')).join('');
+  if (has('drum')) h += rrect(40, 104, 25, 12, 5, dk) + line('M49,105 L49,115 M56,105 L56,115', '#3B2A40', 1.8);
+  // wheels or treads
+  let run = '';
+  if (k.run === 'track') run = treadSVG(26, 142, hub, 5) + (has('skirt') ? path('M26,130 L168,130 L168,142 L150,142 L144,148 L122,148 L116,142 L80,142 L74,148 L52,148 L46,142 L26,142Z', f, TK) : rrect(24, 127, 146, 9, 4.5, f));
+  if (k.run === 'big') run = wheelSVG(58, 142 - up + 0, 27, hub, true) + wheelSVG(134, 142 - up, 27, hub, true);
+  if (k.run === 'wheels') run = rrect(28, 127, 138, 9, 4.5, f) + [48, 97, 146].map(x => wheelSVG(x, 152, 16, hub, true)).join('');
+  if (k.run === 'half') run = treadSVG(24, 92, hub, 3) + wheelSVG(142, 150, 18, hub, true) + path('M118,142 Q120,126 142,126 Q164,126 167,142 L160,142 Q158,133 142,133 Q126,133 125,142Z', f, TK) + rrect(22, 127, 98, 9, 4.5, f);
+  let front = '';
+  if (has('plow')) front = line('M160,126 L172,140', '#3B2A40', 5) + path('M168,116 Q180,138 188,166 L174,168 Q164,144 162,122Z', '#FFD25A', TK) + line('M171,126 L176,128 M175,140 L180,141 M178,154 L184,154', '#3B2A40', 2.6);
+  // big wheels: body rides high, wheels drawn in front of it
+  const body = k.run === 'big' ? `<g transform="translate(0,${-up})">${t}${h}</g><g transform="translate(0,${up})">${run}</g>` : t + h + run + front;
+  const z = k.scale || .87;
+  o += `<g transform="translate(${(103 - 100 * z).toFixed(2)},${(169 - 168 * z).toFixed(2)}) scale(${z})">${body}</g>`;
+  return o;
+}
+
 let UID = 0;
-function defsFor(u) {
-  return `<defs><clipPath id="ce${u}"><path d="${EGG}"/></clipPath><clipPath id="ct${u}"><polygon points="${CLIP_T}"/></clipPath><clipPath id="cb${u}"><polygon points="${CLIP_B}"/></clipPath>` +
+function defsFor(u, shape = EGG) {
+  return `<defs><clipPath id="ce${u}"><path d="${shape}"/></clipPath><clipPath id="ct${u}"><polygon points="${CLIP_T}"/></clipPath><clipPath id="cb${u}"><polygon points="${CLIP_B}"/></clipPath>` +
     `<linearGradient id="gd${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF4B8"/><stop offset=".45" stop-color="#FFD54F"/><stop offset="1" stop-color="#E9A825"/></linearGradient>` +
-    `<filter id="ol${u}" x="-25%" y="-25%" width="150%" height="150%"><feMorphology in="SourceAlpha" operator="dilate" radius="2.6" result="d"/><feFlood flood-color="#3B2A40"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+    `<filter id="ol${u}" x="-25%" y="-25%" width="150%" height="150%"><feMorphology in="SourceAlpha" operator="dilate" radius="2.6" result="d"/><feFlood flood-color="#3B2A40"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter>` +
+    `<filter id="os${u}" x="-15%" y="-15%" width="130%" height="130%"><feMorphology in="SourceAlpha" operator="dilate" radius="1" result="d"/><feFlood flood-color="#3B2A40"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
 }
 const SPARKS = () => spark(22, 30, 9, '#FFC33D') + spark(180, 44, 7, '#FFC33D') + spark(176, 150, 10, '#FFC33D') + spark(24, 138, 6, '#FFC33D') + spark(150, 2, 6, '#FFC33D');
 function cardSVG(c) {
   const u = 'c' + (++UID);
-  return `<svg viewBox="-6 -14 212 204" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${fullName(c)}">${defsFor(u)}${c.rarity === 'golden' ? SPARKS() : ''}<g filter="url(#ol${u})"><g clip-path="url(#cb${u})">${eggArt(c.egg, u)}</g></g>${line(ZIGD, 'rgba(59,42,64,.35)', 2.5)}<g filter="url(#ol${u})">${fullAnimalSVG(c, u)}</g></svg>`;
+  return `<svg viewBox="-6 -14 212 204" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${fullName(c)}">${defsFor(u, c.tank ? ROCK : EGG)}${c.rarity === 'golden' ? SPARKS() : ''}<g filter="url(#ol${u})"><g clip-path="url(#cb${u})">${eggArt(c.egg, u)}</g></g>${line(ZIGD, 'rgba(59,42,64,.35)', 2.5)}<g filter="url(#${c.tank ? 'os' : 'ol'}${u})">${fullAnimalSVG(c, u)}${c.tank ? RUBBLE(c.egg) : ''}</g></svg>`;
+}
+// a rock bursts into two chunks (left and right) and the tank rolls out
+function rockSceneSVG(c) {
+  const u = 'r' + (++UID), art = rockArt(c.egg, u);
+  const cracks = ['M136,48 L122,62 L134,76 L118,92 L128,104', 'M36,104 L56,98 L64,112 L82,104 L90,116', 'M74,42 L84,58 L74,72 L92,86 L84,100', ZIGD + ' M100,33 L108,54 L96,72 L106,92 L100,106']
+    .map((d, i) => `<path class="crack" data-lv="${i + 1}" d="${d}" fill="none" stroke="#3B2A40" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+  const side = (id, cls, pts) => `<clipPath id="${id}${u}"><polygon points="${pts}"/></clipPath><g class="shell-top ${cls}"><g clip-path="url(#ct${u})"><g clip-path="url(#${id}${u})">${art}</g></g></g>`;
+  return `${defsFor(u, ROCK)}<g class="sparks">${c.rarity === 'golden' ? SPARKS() : ''}</g><g class="hopper"><g class="wobbler w1">` +
+    `<g filter="url(#ol${u})"><g clip-path="url(#cb${u})">${art}</g>${side('sl', 'rk-l', '0,0 101,0 101,33 109,54 97,72 107,92 101,130 0,130')}${side('sr', 'rk-r', '200,0 100,0 100,33 108,54 96,72 106,92 100,130 200,130')}</g>` +
+    `<g class="animal"><g class="bob tk"><g filter="url(#os${u})">${tankSVG(c, u)}</g></g></g><g class="rim"><g filter="url(#os${u})">${RUBBLE(c.egg)}</g></g>` +
+    `<g class="cracks" clip-path="url(#ce${u})">${cracks}</g></g></g>`;
 }
 function eggSceneSVG(c) {
+  if (c.tank) return rockSceneSVG(c);
   const u = 'e' + (++UID);
   const art = eggArt(c.egg, u);
   const cracks = ['M132,50 L124,62 L133,70 L122,82 L129,90', 'M52,98 L66,103 L60,113 L73,118', 'M100,30 L95,44 L104,51 L96,63', ZIGD]
@@ -812,8 +945,10 @@ function cLoop() {
 
 /* ---------- friends collection ---------- */
 const getFriends = () => { const f = store.get('hl.friends', []); return Array.isArray(f) ? f : []; };
-function addFriend(seed, mode) { const f = getFriends(); f.push({ s: seed, t: Date.now(), m: mode, v: SPECIES_VER }); store.set('hl.friends', f); return f; }
-function kindsFound(f) { return new Set(f.map(x => creature(x.s, x.v || 1).sp.id)); }
+const friendOf = x => x.k === 'tank' ? tank(x.s) : creature(x.s, x.v || 1);
+const KINDS_TOTAL = SPECIES.length + TANKS.length;
+function addFriend(c, mode) { const f = getFriends(); f.push(Object.assign({ s: c.seed, t: Date.now(), m: mode, v: SPECIES_VER }, c.tank ? { k: 'tank' } : {})); store.set('hl.friends', f); return f; }
+function kindsFound(f) { return new Set(f.map(x => friendOf(x).sp.id)); }
 
 /* ---------- wake lock ---------- */
 let wl = null;
@@ -925,27 +1060,45 @@ function setStep(i) {
   const lab = $('#step-label');
   if (lab) lab.textContent = i < 0 ? `4 parts · ${fmt(Math.round(T.total / 4))} each` : (M.mouth ? M.steps[i] + ' teeth' : M.steps[i]);
 }
-function idleMsg(c) { return c.rarity === 'golden' ? 'Whoa — a GOLDEN egg! What could be inside?' : c.rarity === 'rare' ? 'A sparkly rare egg! Who is inside?' : 'Who is inside this egg? Let’s find out!'; }
+function idleMsg(c) {
+  if (c.tank) return c.rarity === 'golden' ? 'Whoa — a GOLDEN rock! What could be inside?' : c.rarity === 'rare' ? 'A rock full of gems! What is inside?' : 'Something is rumbling in this rock…';
+  return c.rarity === 'golden' ? 'Whoa — a GOLDEN egg! What could be inside?' : c.rarity === 'rare' ? 'A sparkly rare egg! Who is inside?' : 'Who is inside this egg? Let’s find out!';
+}
 function runMsg(p) {
+  if (T.c.tank) {
+    if (p < .25) return T.mode === 'brush' ? 'Brush, brush, brush! The rock is listening…' : 'Scrub-a-dub! The rock loves bubbles…';
+    if (p < .5) return 'It rumbled! Keep going!';
+    if (p < .75) return 'Crack! Halfway there!';
+    if (p < .92) return 'I hear an engine…';
+    return 'It’s about to burst!';
+  }
   if (p < .25) return T.mode === 'brush' ? 'Brush, brush, brush! The egg is listening…' : 'Scrub-a-dub! The egg loves bubbles…';
   if (p < .5) return 'It wiggled! Keep going!';
   if (p < .75) return 'Crack! Halfway there!';
   if (p < .92) return 'Something is peeking out…';
   return 'Almost hatched!';
 }
+/* what the timer opens: an egg (animals) or a rock (tanks) */
+let SURPRISE = store.get('hl.surprise', 'egg') === 'rock' ? 'rock' : 'egg';
+document.querySelectorAll('.sup-btn').forEach(b => {
+  const u = 'p' + (++UID), rock = b.dataset.sup === 'rock';
+  b.innerHTML = `<svg viewBox="24 22 152 168">${defsFor(u, rock ? ROCK : EGG)}<g filter="url(#ol${u})">${eggArt(rock ? { rock: true, base: '#B4B2BD', accent: '#8D8A99' } : { base: '#FFD6E4', accent: '#FF9FC2', pattern: 'spots' }, u)}</g></svg>`;
+  b.onclick = () => { if (T.state !== 'idle') return; SURPRISE = b.dataset.sup; store.set('hl.surprise', SURPRISE); newEgg(false); setState('idle'); hop(); };
+});
+function paintSurprise() { const cur = T.c && T.c.tank ? 'rock' : 'egg'; document.querySelectorAll('.sup-btn').forEach(b => { b.classList.toggle('on', b.dataset.sup === cur); b.setAttribute('aria-pressed', b.dataset.sup === cur); }); }
 function newEgg(keep) {
   T.hatchTimers.forEach(clearTimeout); T.hatchTimers = [];
   if (!keep) {
     if (pendingRehatch) { T.c = pendingRehatch; T.rehatch = true; pendingRehatch = null; }
-    else { T.c = creature(newSeed()); T.rehatch = false; }
+    else { T.c = SURPRISE === 'rock' ? tank(newSeed()) : creature(newSeed()); T.rehatch = false; }
   }
-  stage.classList.remove('hatched', 'paused');
+  stage.classList.remove('hatched', 'paused'); paintSurprise();
   $('#eggbox').innerHTML = eggSceneSVG(T.c);
   T.crack = 0; T.wob = 1; T.step = -1; T.sec = -1;
   prog.setAttribute('stroke', 'url(#rg)');
   buildDeco(); $('#wedge').setAttribute('fill', '#FFB8CC');
   setRing(0); timeEl.textContent = fmt(T.total); timeEl.classList.remove('urgent');
-  $('#msg').textContent = T.rehatch ? `${T.c.name} is back in the egg! Let’s hatch it again.` : idleMsg(T.c); setStep(-1);
+  $('#msg').textContent = T.rehatch ? (T.c.tank ? `${T.c.name} is back in the rock! Let’s crack it open.` : `${T.c.name} is back in the egg! Let’s hatch it again.`) : idleMsg(T.c); setStep(-1);
 }
 function setState(s) {
   T.state = s;
@@ -961,6 +1114,7 @@ function setState(s) {
   $('#ctl').classList.toggle('hidden', s === 'done' || s === 'hatching');
   $('#reveal').classList.toggle('hidden', s !== 'done');
   stage.classList.toggle('paused', s === 'paused');
+  stage.classList.toggle('choosing', s === 'idle');
 }
 function wobble(level) {
   if (level === T.wob) return; T.wob = level;
@@ -992,7 +1146,7 @@ function loop() {
   T.raf = requestAnimationFrame(loop);
 }
 function pause() {
-  if (T.state === 'running') { T.rem = Math.max(0, (T.endAt - performance.now()) / 1000); cancelAnimationFrame(T.raf); setState('paused'); $('#msg').textContent = 'Paused — the egg is waiting.'; unlockScreen(); Music.pause(); }
+  if (T.state === 'running') { T.rem = Math.max(0, (T.endAt - performance.now()) / 1000); cancelAnimationFrame(T.raf); setState('paused'); $('#msg').textContent = `Paused — the ${T.c.tank ? 'rock' : 'egg'} is waiting.`; unlockScreen(); Music.pause(); }
   else if (T.state === 'paused') { T.endAt = performance.now() + T.rem * 1000; setState('running'); lockScreen(); if (T.song !== 'off') Music.resume(T.song); loop(); }
 }
 function stop() { cancelAnimationFrame(T.raf); unlockScreen(); Music.stop(); newEgg(true); setState('idle'); }
@@ -1003,7 +1157,7 @@ function hatch() {
   sfx.rumble();
   const c = T.c;
   const before = kindsFound(getFriends());
-  const friends = T.rehatch ? getFriends() : addFriend(c.seed, T.mode);
+  const friends = T.rehatch ? getFriends() : addFriend(c, T.mode);
   T.hatchTimers.push(setTimeout(() => {
     w && w.setAttribute('class', 'wobbler');
     stage.classList.add('hatched');
@@ -1017,10 +1171,11 @@ function hatch() {
     const isNew = !T.rehatch && !before.has(c.sp.id);
     const kinds = kindsFound(friends).size;
     $('#r-badge').className = 'badge ' + c.rarity;
-    $('#r-badge').textContent = c.rarity === 'golden' ? '✦ Golden egg! ✦' : c.rarity === 'rare' ? '★ Rare find!' : isNew ? 'New kind of friend!' : 'New friend!';
-    if (T.rehatch) $('#r-badge').textContent = 'Hatched again!';
+    $('#r-badge').textContent = c.rarity === 'golden' ? (c.tank ? '✦ Golden rock! ✦' : '✦ Golden egg! ✦') : c.rarity === 'rare' ? '★ Rare find!' : c.tank ? (isNew ? 'New kind of tank!' : 'New tank!') : isNew ? 'New kind of friend!' : 'New friend!';
+    $('#again').textContent = c.tank ? 'Crack another!' : 'Hatch another!';
+    if (T.rehatch) $('#r-badge').textContent = c.tank ? 'Cracked open again!' : 'Hatched again!';
     $('#r-name').textContent = T.rehatch ? `Hi again, ${fullName(c)}!` : `Meet ${fullName(c)}!`;
-    $('#r-sub').textContent = `${MODES[T.mode].done} ${isNew ? 'A brand-new kind for your collection — ' : ''}${kinds} of ${SPECIES.length} kinds found.`;
+    $('#r-sub').textContent = `${MODES[T.mode].done} ${isNew ? 'A brand-new kind for your collection — ' : ''}${kinds} of ${KINDS_TOTAL} kinds found.`;
     setState('done'); unlockScreen();
   }, 1900));
 }
@@ -1044,7 +1199,7 @@ function leaveTimer() { closePops(); Music.stop(); if (T.state === 'running' || 
 $('#start').onclick = start;
 $('#pause').onclick = pause;
 $('#stop').onclick = stop;
-$('#again').onclick = () => { newEgg(false); setState('idle'); };
+$('#again').onclick = () => { SURPRISE = T.c.tank ? 'rock' : 'egg'; store.set('hl.surprise', SURPRISE); newEgg(false); setState('idle'); };
 $('#minus').onclick = () => nudge(-1);
 $('#plus').onclick = () => nudge(1);
 function paintVol() { const v = $('#vol'); v.value = muted ? 0 : vol; v.style.setProperty('--p', (muted ? 0 : vol) + '%'); }
@@ -1093,7 +1248,7 @@ $('#tiles').innerHTML = TOOLS.map(t => t.live
 })();
 function renderHome() {
   const f = getFriends().slice(-10).reverse();
-  $('#shelf').innerHTML = f.length ? f.map(x => `<div class="mini">${cardSVG(creature(x.s, x.v || 1))}</div>`).join('')
+  $('#shelf').innerHTML = f.length ? f.map(x => `<div class="mini">${cardSVG(friendOf(x))}</div>`).join('')
     : `<p class="empty">No friends yet — finish a timer to hatch your first egg!</p>`;
   $('#see-all').classList.toggle('hidden', !f.length);
   document.title = 'Hatchling — little tools for little routines';
@@ -1102,9 +1257,9 @@ function renderHome() {
 /* ---------- friends view ---------- */
 function renderFriends() {
   const f = getFriends();
-  const cs = f.map(x => Object.assign(creature(x.s, x.v || 1), { t: x.t, m: x.m })).reverse();
+  const cs = f.map(x => Object.assign(friendOf(x), { t: x.t, m: x.m })).reverse();
   const kinds = new Set(cs.map(c => c.sp.id)).size;
-  $('#stats').innerHTML = `<div class="stat"><b>${cs.length}</b><span>hatched</span></div><div class="stat"><b>${kinds}/${SPECIES.length}</b><span>kinds found</span></div><div class="stat"><b>${cs.filter(c => c.rarity === 'rare').length}</b><span>rare</span></div><div class="stat"><b>${cs.filter(c => c.rarity === 'golden').length}</b><span>golden</span></div>`;
+  $('#stats').innerHTML = `<div class="stat"><b>${cs.length}</b><span>hatched</span></div><div class="stat"><b>${kinds}/${KINDS_TOTAL}</b><span>kinds found</span></div><div class="stat"><b>${cs.filter(c => c.rarity === 'rare').length}</b><span>rare</span></div><div class="stat"><b>${cs.filter(c => c.rarity === 'golden').length}</b><span>golden</span></div>`;
   $('#grid').innerHTML = cs.map((c, i) => `<button class="fcard ${c.rarity}" data-i="${i}">${cardSVG(c)}<div class="nm">${c.name}</div><div class="kd">${kindName(c)}</div></button>`).join('');
   $('#f-empty').classList.toggle('hidden', cs.length > 0);
   $('#reset').classList.toggle('hidden', cs.length === 0);
@@ -1112,11 +1267,11 @@ function renderFriends() {
     const b = e.target.closest('.fcard'); if (!b) return; const c = cs[+b.dataset.i];
     $('#m-art').innerHTML = cardSVG(c);
     $('#m-badge').className = 'badge ' + c.rarity;
-    $('#m-badge').textContent = c.rarity === 'golden' ? '✦ Golden ✦' : c.rarity === 'rare' ? '★ Rare' : 'Friend';
+    $('#m-badge').textContent = c.rarity === 'golden' ? '✦ Golden ✦' : c.rarity === 'rare' ? '★ Rare' : c.tank ? 'Tank' : 'Friend';
     $('#m-name').textContent = fullName(c);
-    $('#m-sub').textContent = `Hatched ${new Date(c.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} · ${c.m === 'hands' ? 'Hand Wash' : 'Brush Time'}`;
+    $('#m-sub').textContent = `${c.tank ? 'Cracked open' : 'Hatched'} ${new Date(c.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} · ${c.m === 'hands' ? 'Hand Wash' : 'Brush Time'}`;
     modalFriend = c; stopReplay(); $('#m-again').disabled = false;
-    $('#m-again').textContent = c.m === 'hands' ? '🥚 Hatch again with Hand Wash' : '🥚 Hatch again with Brush Time';
+    $('#m-again').textContent = `${c.tank ? '🪨 Crack open again' : '🥚 Hatch again'} with ${c.m === 'hands' ? 'Hand Wash' : 'Brush Time'}`;
     $('#modal').classList.remove('hidden');
   };
   document.title = 'My friends · Hatchling';
@@ -1169,7 +1324,7 @@ paintStyles();
 route();
 
 // handy for tinkering in the browser console
-window.Hatchling = { creature, cardSVG, SPECIES, SONGS, Music };
+window.Hatchling = { creature, tank, cardSVG, SPECIES, TANKS, SONGS, Music };
 })();
 </script>
 </body>
