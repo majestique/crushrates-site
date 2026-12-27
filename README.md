@@ -5,7 +5,7 @@ is built and deployed by Cloudflare Workers Builds.
 
 - `public/index.html` — crushrates.com placeholder ("coming soon")
 - `public/kids/` — **Hatchling**, kids tools at https://crushrates.com/kids
-  (toothbrush timer, hand-wash timer, hatched-animal collection, music)
+  (toothbrush, hand-wash and bath timers, egg and rock surprises, collection, music)
 - `public/kids/music/` — background songs and sound effects (MP3)
 - `tools/compose.py` — how the music was arranged and rendered (FluidSynth + FluidR3 GM, MIT)
 

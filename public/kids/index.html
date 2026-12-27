@@ -116,6 +116,22 @@ a.tile:active{transform:scale(.98)}
 .mouth .q.on{animation:brushy .35s ease-in-out infinite alternate}
 @keyframes brushy{from{transform:translateX(-1.5px)}to{transform:translateX(1.5px)}}
 .step-label{font-weight:600;font-size:18px}
+.bath .step-label{font-weight:500;font-size:16px;color:var(--ink2);line-height:1.25;padding:0 10px}
+.care{margin:12px 0 0;font-size:14px;color:var(--ink2);display:none}
+#v-timer.idle .care{display:block}
+#v-timer.on{display:flex;flex-direction:column}
+#v-timer.idle .secs-wrap{order:2;margin-top:12px}
+.secs-wrap:not(:empty){display:flex;flex-direction:column;align-items:center}
+.secs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:min(100%,400px);margin-top:12px;align-items:end}
+.sec{display:flex;flex-direction:column;align-items:center;padding:5px 2px;border-radius:16px;background:#fff;box-shadow:0 3px 0 rgba(58,43,69,.06);transition:transform .25s,background .25s,opacity .25s;line-height:1.15}
+.sec svg{width:40px;height:40px}
+.sec b{font-weight:600;font-size:13px}
+.sec span{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.sec.on{background:#CDEBFF;transform:scale(1.12);box-shadow:0 0 0 3px #46B4F5}
+.sec.on span{color:var(--ink);font-weight:600}
+.sec.done{background:#E3F7EE;opacity:.75}
+.sec.done span{color:#1E9A6E;font-weight:700}
+.running .bath .msg{font-size:27px;font-weight:700;color:var(--ink);line-height:1.15}
 .chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:6px}
 .chip{padding:8px 14px;border-radius:99px;background:#fff;color:var(--ink2);font-weight:500;box-shadow:0 3px 0 rgba(58,43,69,.06);transition:all .25s}
 .chip.on{background:var(--mint);color:#fff;transform:scale(1.08)}
@@ -253,6 +269,7 @@ a.tile:active{transform:scale(.98)}
     <div class="pop-title">Volume</div>
     <label class="vol"><span aria-hidden="true">🔈</span><input type="range" id="vol" min="0" max="100" step="1" aria-label="Volume"><span aria-hidden="true">🔊</span></label>
     <button class="mute-toggle" id="muteToggle"></button>
+    <button class="mute-toggle" id="voiceToggle"></button>
   </div>
 
   <div class="stage" id="stage">
@@ -287,6 +304,7 @@ a.tile:active{transform:scale(.98)}
     <p class="msg" id="msg"></p>
     <div class="steps" id="steps"></div>
   </div>
+  <div class="secs-wrap" id="secs"></div>
 
   <div class="controls" id="ctl">
     <button class="big" id="start">Start</button>
@@ -909,6 +927,10 @@ const Music = (() => {
   };
   api.pause = () => { clearTimeout(fadeT); el.pause(); };              // keeps the song and its position
   api.resume = id => { if (api.cur === id) api.start(id, false); else api.start(id); };
+  api.duck = on => { // turn the song down while a step is being spoken
+    if (gain && AC) { if (api.cur) gain.gain.setTargetAtTime(on ? .25 : 1, AC.currentTime, .12); }
+    else if (api.cur) el.volume = Math.min(1, volGain() * (on ? .25 : 1));
+  };
   api.stop = () => {
     clearTimeout(fadeT); if (!api.cur) return; api.cur = null;
     if (gain && AC) { const t = AC.currentTime; gain.gain.cancelScheduledValues(t); gain.gain.setValueAtTime(gain.gain.value, t); gain.gain.linearRampToValueAtTime(0, t + .4); fadeT = setTimeout(() => el.pause(), 450); }
@@ -916,7 +938,28 @@ const Music = (() => {
   };
   return api;
 })();
-const SONG_DEFAULT = { brush: 'bop', hands: 'twinkle' };
+/* spoken steps for bath time: kids can't watch the screen from the shower */
+let voiceOn = store.get('hl.voice', true) !== false;
+function pickVoice() {
+  try {
+    const vs = speechSynthesis.getVoices().filter(v => /^en[-_]/i.test(v.lang));
+    return vs.find(v => /natural|premium|enhanced/i.test(v.name)) || vs.find(v => /^(Samantha|Ava|Allison|Google US English|Google UK English Female|Karen)/i.test(v.name)) || vs.find(v => /en[-_]US/i.test(v.lang)) || vs[0] || null;
+  } catch (e) { return null; }
+}
+let duckT = 0;
+function hush() { try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {} clearTimeout(duckT); Music.duck(false); }
+function say(text) {
+  if (!voiceOn || muted || vol <= 0 || !('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text), v = pickVoice();
+    if (v) u.voice = v; u.lang = v ? v.lang : 'en-US'; u.rate = .95; u.pitch = 1.1; u.volume = Math.min(1, .4 + vol / 100);
+    clearTimeout(duckT); Music.duck(true); u.onend = u.onerror = () => { clearTimeout(duckT); Music.duck(false); }; duckT = setTimeout(() => Music.duck(false), 8000);
+    speechSynthesis.speak(u);
+  } catch (e) { Music.duck(false); }
+}
+try { if ('speechSynthesis' in window) speechSynthesis.getVoices(); } catch (e) {}
+const SONG_DEFAULT = { brush: 'bop', hands: 'twinkle', bath: 'row' };
 function paintSongs() {
   $('#songs').innerHTML = [['off', 'Off']].concat(Object.entries(SONGS).map(([k, s]) => [k, s.name]))
     .map(([k, n]) => `<button class="song${k === T.song ? ' on' : ''}" data-song="${k}">${n}</button>`).join('');
@@ -958,8 +1001,26 @@ function unlockScreen() { try { wl && wl.release(); } catch (e) {} wl = null; }
 /* ---------- timer ---------- */
 const MODES = {
   brush: { title: 'Brush Time', verb: 'Start brushing', def: 120, min: 30, max: 300, step: 15, steps: ['Top left', 'Top right', 'Bottom left', 'Bottom right'], mouth: true, done: 'Sparkly teeth!' },
-  hands: { title: 'Hand Wash', verb: 'Start washing', def: 20, min: 10, max: 60, step: 5, steps: ['Palms', 'Backs', 'Fingers', 'Thumbs'], mouth: false, done: 'Squeaky clean!' }
+  hands: { title: 'Hand Wash', verb: 'Start washing', def: 20, min: 10, max: 60, step: 5, steps: ['Palms', 'Backs', 'Fingers', 'Thumbs'], mouth: false, done: 'Squeaky clean!' },
+  bath: { title: 'Bath Time', verb: 'Start bath', def: 360, min: 240, max: 720, step: 60, warm: 60, done: 'Fresh and clean!',
+    secs: ['Shower', 'Hair', 'Face', 'Body', 'Rinse'],
+    // sec: which picture lights up · w: share of the time after the first minute
+    plan: [
+      { sec: 0, label: 'Shower time!', tip: 'Just enjoy the warm water…' },
+      { sec: 1, w: .09, label: 'Wet your hair!', tip: 'Head back, eyes closed.' },
+      { sec: 1, w: .22, label: 'Shampoo your hair!', tip: 'Scrub, scrub! Make a bubble hat.' },
+      { sec: 2, w: .07, label: 'Wet your face!', tip: 'Splash, splash! Eyes closed.' },
+      { sec: 2, w: .14, label: 'Soap your face!', tip: 'Gentle circles. Keep your eyes closed.' },
+      { sec: 3, w: .28, label: 'Soap your body!', tip: 'Arms, tummy, back, legs and toes!' },
+      { sec: 4, w: .20, label: 'Rinse everything off!', tip: 'Hair, face and body. No bubbles left!' }
+    ] }
 };
+/* seconds for each step: the first minute is fixed, the rest stretches with the total (rounded to 5s) */
+function planTimes(M, total) {
+  const rest = total - M.warm, d = M.plan.map((s, i) => i ? Math.round(rest * s.w / 5) * 5 : M.warm);
+  d[5] += total - d.reduce((a, b) => a + b, 0); // body soaks up the rounding
+  return d;
+}
 const R = 128, CIRC = 2 * Math.PI * R;
 const T = { song: 'off', mode: 'brush', state: 'idle', total: 120, endAt: 0, rem: 0, raf: 0, c: null, step: -1, sec: -1, crack: 0, wob: 1, hatchTimers: [] };
 const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -1051,20 +1112,52 @@ function setRing(p) {
   marker.setAttribute('transform', `translate(${(150 + Math.cos(t) * R).toFixed(1)},${(150 + Math.sin(t) * R).toFixed(1)})`);
   marker.style.opacity = p >= .999 || p <= 0 ? 0 : 1;
 }
+const SKIN = '#F3C9A2', HAIR = '#6B4632', BUB = (l, f = '#fff') => l.map(([x, y, r]) => circ(x, y, r, f, 'stroke="#8CCBF0" stroke-width="1.6"')).join('');
+const kidHead = (y, face) => ell(32, y - 3, 17.5, 17, HAIR) + ell(32, y + 3, 14.5, 13.5, SKIN) + path(`M17.5,${y + 1} Q20,${y - 12} 33,${y - 10} Q44,${y - 12} 46.5,${y + 1} Q38,${y - 7} 30,${y - 5} Q22,${y - 5} 17.5,${y + 1}Z`, HAIR) + face(y);
+const kidFace = y => circ(26.5, y + 4, 1.9, INK) + circ(37.5, y + 4, 1.9, INK) + line(`M28,${y + 9} Q32,${y + 12.5} 36,${y + 9}`, INK, 2);
+const kidShut = y => line(`M23.5,${y + 4} Q26.5,${y + 6.5} 29.5,${y + 4} M34.5,${y + 4} Q37.5,${y + 6.5} 40.5,${y + 4}`, INK, 2) + line(`M29,${y + 10} Q32,${y + 12} 35,${y + 10}`, INK, 2);
+const DROP = (x, y, k = 1) => path(`M${x},${y} q${4 * k},${6 * k} 0,${8 * k} q${-4 * k},${-2 * k} 0,${-8 * k}Z`, '#58B8F0');
+const BATH_ART = [
+  line('M12,54 L12,14 Q12,8 20,8 L34,8 Q38,8 38,14', '#9AA7B8', 4.5) + path('M25,22 Q26,13 38,13 Q50,13 51,22Z', '#C3CEDA', 'stroke="#7D8A9C" stroke-width="2" stroke-linejoin="round"') + [[29, 27], [38, 27], [47, 27], [33, 39], [43, 39], [28, 49], [38, 51], [48, 49]].map(([x, y]) => line(`M${x},${y} L${x},${y + 6}`, '#58B8F0', 3)).join(''),
+  kidHead(40, kidShut) + BUB([[18, 22, 6], [27, 15, 7.5], [38, 14, 8], [47, 22, 6.5], [32, 23, 6], [42, 6, 3]]),
+  kidHead(32, kidShut) + BUB([[20, 40, 5], [44, 40, 5], [26, 47, 5], [38, 47, 5], [32, 50, 4.5], [50, 30, 3], [13, 31, 2.5]]),
+  path('M22,34 L12,48 L17,52 L25,43Z', SKIN) + path('M42,34 L52,48 L47,52 L39,43Z', SKIN) + rrectPlain(21, 31, 22, 25, 9, SKIN) + kidHead(18, kidFace) + BUB([[27, 41, 5.5], [37, 45, 6], [28, 51, 4.5], [15, 49, 4.5], [49, 49, 4.5], [38, 36, 3.5]]),
+  kidHead(38, kidFace) + [[14, 10], [25, 5], [36, 8], [48, 5], [11, 28], [54, 26], [20, 18], [44, 17]].map(([x, y]) => DROP(x, y, 1.15)).join('') + spark(53, 48, 7, '#FFC93D') + spark(11, 51, 5, '#FFC93D')
+];
+function rrectPlain(x, y, w, h, r, f) { return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"/>`; }
 function buildSteps() {
+  const M = MODES[T.mode]; $('#info').classList.toggle('bath', !!M.plan);
   $('#steps').innerHTML = `<div class="step-label" id="step-label"></div>`;
+  $('#secs').innerHTML = (M.plan ? `<div class="secs">${M.secs.map((n, i) => `<div class="sec" id="sec${i}"><svg viewBox="0 0 64 64">${BATH_ART[i]}</svg><b>${n}</b><span></span></div>`).join('')}</div><p class="care">Grown-ups: stay close by at bath time.</p>` : '');
+}
+/* start time of each step, in seconds */
+function stepStarts() {
+  const M = MODES[T.mode], d = M.plan ? planTimes(M, T.total) : [1, 1, 1, 1].map(() => T.total / 4); let t = 0;
+  return d.map(x => { const a = t; t += x; return { at: a, len: x }; });
+}
+/* light up the part being washed and count it down; done parts get a tick */
+function paintSecs(i, elapsed) {
+  const M = MODES[T.mode]; if (!M.plan) return;
+  const st = stepStarts();
+  M.secs.forEach((n, k) => {
+    const mine = st.map((x, q) => q).filter(q => M.plan[q].sec === k), el = $('#sec' + k), end = st[mine[mine.length - 1]].at + st[mine[mine.length - 1]].len;
+    const on = i >= 0 && mine.includes(i), done = i > mine[mine.length - 1];
+    el.classList.toggle('on', on); el.classList.toggle('done', done);
+    const txt = done ? '✓' : on ? fmt(Math.max(0, Math.ceil(end - elapsed))) : fmt(mine.reduce((a, q) => a + st[q].len, 0));
+    const sp = el.lastElementChild; if (sp.textContent !== txt) sp.textContent = txt;
+  });
 }
 function setStep(i) {
-  const M = MODES[T.mode];
-  for (let k = 0; k < 4; k++) { const el = $('#q' + k); if (!el) continue; el.classList.toggle('on', k === i); el.classList.toggle('done', i >= 0 && k < i); }
-  const lab = $('#step-label');
-  if (lab) lab.textContent = i < 0 ? `4 parts · ${fmt(Math.round(T.total / 4))} each` : (M.mouth ? M.steps[i] + ' teeth' : M.steps[i]);
+  const M = MODES[T.mode], lab = $('#step-label');
+  if (M.plan) { paintSecs(i, i > 0 ? (stepStarts()[i] || { at: T.total }).at : 0); lab.textContent = i < 0 ? '1 minute to just shower, then we wash!' : i < M.plan.length ? M.plan[i].tip : 'All done!'; return; }
+  if (lab) lab.textContent = i < 0 ? `4 parts · ${fmt(Math.round(T.total / 4))} each` : i > 3 ? '' : (M.mouth ? M.steps[i] + ' teeth' : M.steps[i]);
 }
 function idleMsg(c) {
   if (c.tank) return c.rarity === 'golden' ? 'Whoa — a GOLDEN rock! What could be inside?' : c.rarity === 'rare' ? 'A rock full of gems! What is inside?' : 'Something is rumbling in this rock…';
   return c.rarity === 'golden' ? 'Whoa — a GOLDEN egg! What could be inside?' : c.rarity === 'rare' ? 'A sparkly rare egg! Who is inside?' : 'Who is inside this egg? Let’s find out!';
 }
 function runMsg(p) {
+  const M = MODES[T.mode]; if (M.plan) return M.plan[Math.max(0, T.step)].label;
   if (T.c.tank) {
     if (p < .25) return T.mode === 'brush' ? 'Brush, brush, brush! The rock is listening…' : 'Scrub-a-dub! The rock loves bubbles…';
     if (p < .5) return 'It rumbled! Keep going!';
@@ -1115,6 +1208,8 @@ function setState(s) {
   $('#reveal').classList.toggle('hidden', s !== 'done');
   stage.classList.toggle('paused', s === 'paused');
   stage.classList.toggle('choosing', s === 'idle');
+  $('#v-timer').classList.toggle('running', s === 'running'); $('#v-timer').classList.toggle('idle', s === 'idle');
+  $('#secs').classList.toggle('hidden', s === 'done');
 }
 function wobble(level) {
   if (level === T.wob) return; T.wob = level;
@@ -1136,8 +1231,9 @@ function loop() {
   setRing(p);
   const sec = Math.ceil(rem);
   if (sec !== T.sec) { T.sec = sec; timeEl.textContent = fmt(sec); if (sec <= 5 && sec > 0) { sfx.tick(); timeEl.classList.add('urgent'); } }
-  const st = Math.min(3, Math.floor(p * 4));
-  if (st !== T.step) { if (T.step >= 0) { sfx.chime(); hop(); } T.step = st; setStep(st); }
+  const el = T.total - rem, starts = stepStarts(); let st = 0; starts.forEach((x, i) => { if (el >= x.at) st = i; });
+  if (st !== T.step) { if (T.step >= 0) { sfx.chime(); hop(); } T.step = st; setStep(st); const P = MODES[T.mode].plan; if (P) say(P[st].label + ' ' + P[st].tip); }
+  paintSecs(st, el);
   const lv = p >= .92 ? 4 : p >= .75 ? 3 : p >= .5 ? 2 : p >= .25 ? 1 : 0;
   if (lv > T.crack) { T.crack = lv; showCrack(lv); if (lv < 4) sfx.crack(); }
   wobble(lv >= 3 ? 3 : lv >= 1 ? 2 : 1);
@@ -1146,13 +1242,14 @@ function loop() {
   T.raf = requestAnimationFrame(loop);
 }
 function pause() {
-  if (T.state === 'running') { T.rem = Math.max(0, (T.endAt - performance.now()) / 1000); cancelAnimationFrame(T.raf); setState('paused'); $('#msg').textContent = `Paused — the ${T.c.tank ? 'rock' : 'egg'} is waiting.`; unlockScreen(); Music.pause(); }
+  if (T.state === 'running') { T.rem = Math.max(0, (T.endAt - performance.now()) / 1000); cancelAnimationFrame(T.raf); hush(); setState('paused'); $('#msg').textContent = `Paused — the ${T.c.tank ? 'rock' : 'egg'} is waiting.`; unlockScreen(); Music.pause(); }
   else if (T.state === 'paused') { T.endAt = performance.now() + T.rem * 1000; setState('running'); lockScreen(); if (T.song !== 'off') Music.resume(T.song); loop(); }
 }
-function stop() { cancelAnimationFrame(T.raf); unlockScreen(); Music.stop(); newEgg(true); setState('idle'); }
+function stop() { cancelAnimationFrame(T.raf); hush(); unlockScreen(); Music.stop(); newEgg(true); setState('idle'); }
+const starts0 = () => stepStarts().length; // one past the last step = everything done
 function hatch() {
   cancelAnimationFrame(T.raf); setState('hatching'); Music.stop();
-  timeEl.textContent = '0:00'; timeEl.classList.remove('urgent'); setStep(4); setRing(1); showCrack(4);
+  timeEl.textContent = '0:00'; timeEl.classList.remove('urgent'); setStep(starts0()); setRing(1); showCrack(4);
   wobble(0); const w = $('#eggbox .wobbler'); w && w.setAttribute('class', 'wobbler shake');
   sfx.rumble();
   const c = T.c;
@@ -1176,6 +1273,7 @@ function hatch() {
     if (T.rehatch) $('#r-badge').textContent = c.tank ? 'Cracked open again!' : 'Hatched again!';
     $('#r-name').textContent = T.rehatch ? `Hi again, ${fullName(c)}!` : `Meet ${fullName(c)}!`;
     $('#r-sub').textContent = `${MODES[T.mode].done} ${isNew ? 'A brand-new kind for your collection — ' : ''}${kinds} of ${KINDS_TOTAL} kinds found.`;
+    if (MODES[T.mode].plan) say(`All clean! ${T.rehatch ? 'Hi again' : 'Meet'} ${fullName(c)}!`);
     setState('done'); unlockScreen();
   }, 1900));
 }
@@ -1191,10 +1289,10 @@ function enterTimer(mode) {
   const saved = +store.get('hl.dur.' + mode, M.def);
   T.total = Math.min(M.max, Math.max(M.min, saved || M.def));
   T.song = store.get('hl.music.' + mode, SONG_DEFAULT[mode]); if (T.song !== 'off' && !SONGS[T.song]) T.song = SONG_DEFAULT[mode];
-  buildSteps(); paintSongs(); newEgg(false); setState('idle');
+  buildSteps(); paintVoice(); paintSongs(); newEgg(false); setState('idle');
   document.title = `${M.title} · Hatchling`;
 }
-function leaveTimer() { closePops(); Music.stop(); if (T.state === 'running' || T.state === 'paused') { cancelAnimationFrame(T.raf); } T.hatchTimers.forEach(clearTimeout); T.hatchTimers = []; T.state = 'idle'; unlockScreen(); }
+function leaveTimer() { closePops(); hush(); Music.stop(); if (T.state === 'running' || T.state === 'paused') { cancelAnimationFrame(T.raf); } T.hatchTimers.forEach(clearTimeout); T.hatchTimers = []; T.state = 'idle'; unlockScreen(); }
 
 $('#start').onclick = start;
 $('#pause').onclick = pause;
@@ -1216,7 +1314,9 @@ $('#styleBtn').onclick = e => { e.stopPropagation(); togglePop('stylePop', '#sty
 $('#styles').onclick = e => { const b = e.target.closest('.style-opt'); if (b) pickStyle(b.dataset.style); };
 ['#songPop', '#volPop', '#stylePop'].forEach(p => $(p).addEventListener('click', e => e.stopPropagation()));
 document.addEventListener('click', closePops);
-$('#muteToggle').onclick = () => { muted = !muted; store.set('hl.muted', muted); paintMute(); applyVolume(); paintVol(); if (!muted) sfx.chime(); };
+function paintVoice() { $('#voiceToggle').textContent = voiceOn ? '🗣️ Spoken steps: on' : '🗣️ Spoken steps: off'; $('#voiceToggle').classList.toggle('hidden', T.mode !== 'bath' || !('speechSynthesis' in window)); }
+$('#voiceToggle').onclick = () => { voiceOn = !voiceOn; store.set('hl.voice', voiceOn); if (!voiceOn) hush(); paintVoice(); if (voiceOn) say('I will tell you each step!'); };
+$('#muteToggle').onclick = () => { if (!muted) hush(); muted = !muted; store.set('hl.muted', muted); paintMute(); applyVolume(); paintVol(); if (!muted) sfx.chime(); };
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && T.state === 'running') { lockScreen(); if (T.song !== 'off') Music.resume(T.song); loop(); }
 });
@@ -1225,6 +1325,7 @@ $('#songs').onclick = e => { const b = e.target.closest('.song'); if (b) pickSon
 /* ---------- home ---------- */
 const ICONS = {
   brush: '<svg viewBox="0 0 64 64"><g transform="rotate(-35 32 34)"><rect x="4" y="30" width="40" height="9" rx="4.5" fill="#46B4F5"/><rect x="38" y="24" width="20" height="10" rx="3" fill="#fff" stroke="#9ED8FF" stroke-width="2"/><g stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M41 23v-7M45 23v-8M49 23v-7M53 23v-8"/></g><g stroke="#9ED8FF" stroke-width="1.5" stroke-linecap="round"><path d="M41 23v-7M45 23v-8M49 23v-7M53 23v-8"/></g></g><circle cx="48" cy="12" r="5" fill="#fff" stroke="#9ED8FF" stroke-width="2"/><circle cx="56" cy="22" r="3" fill="#fff" stroke="#9ED8FF" stroke-width="2"/></svg>',
+  bath: '<svg viewBox="0 0 64 64"><path d="M6 34h52v4c0 11-7 18-18 18H24C13 56 6 49 6 38z" fill="#fff" stroke="#7C93F0" stroke-width="3" stroke-linejoin="round"/><path d="M18 56l-3 5M46 56l3 5" stroke="#7C93F0" stroke-width="4" stroke-linecap="round"/><path d="M52 34V14c0-5-3-8-7-8s-6 3-6 7" fill="none" stroke="#7C93F0" stroke-width="3.5" stroke-linecap="round"/><g fill="#EAF6FF" stroke="#8CCBF0" stroke-width="2"><circle cx="16" cy="31" r="7"/><circle cx="28" cy="27" r="8"/><circle cx="39" cy="32" r="6"/><circle cx="22" cy="15" r="4"/></g></svg>',
   hands: '<svg viewBox="0 0 64 64"><rect x="10" y="36" width="34" height="18" rx="8" fill="#34C795"/><rect x="14" y="40" width="14" height="5" rx="2.5" fill="#fff" opacity=".6"/><circle cx="44" cy="22" r="11" fill="#fff" stroke="#8FE3C4" stroke-width="2.5"/><circle cx="24" cy="20" r="7" fill="#fff" stroke="#8FE3C4" stroke-width="2.5"/><circle cx="52" cy="42" r="5" fill="#fff" stroke="#8FE3C4" stroke-width="2.5"/><circle cx="40" cy="18" r="2.5" fill="#D6F6EA"/></svg>',
   blocks: '<svg viewBox="0 0 64 64"><rect x="8" y="34" width="22" height="22" rx="5" fill="#FF8A4C"/><rect x="34" y="34" width="22" height="22" rx="5" fill="#46B4F5"/><rect x="21" y="10" width="22" height="22" rx="5" fill="#FFC33D" transform="rotate(8 32 21)"/><circle cx="19" cy="45" r="4" fill="#fff" opacity=".6"/><path d="M41 45h8" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".6"/></svg>',
   balloon: '<svg viewBox="0 0 64 64"><path d="M32 6c11 0 18 8 18 18 0 12-10 20-18 20S14 36 14 24C14 14 21 6 32 6z" fill="#FF6FA5"/><path d="M29 44h6l-3 5z" fill="#FF6FA5"/><path d="M32 49c-4 4 4 6 0 12" fill="none" stroke="#3A2B45" stroke-width="2" stroke-linecap="round"/><ellipse cx="25" cy="18" rx="4" ry="7" fill="#fff" opacity=".5" transform="rotate(20 25 18)"/></svg>',
@@ -1234,6 +1335,7 @@ const ICONS = {
 const TOOLS = [
   { id: 'brush', title: 'Brush Time', sub: 'Toothbrush timer · 2 minutes', bg: '#DFF2FF', icon: 'brush', live: true },
   { id: 'hands', title: 'Hand Wash', sub: 'Soapy timer · 20 seconds', bg: '#DDF7EC', icon: 'hands', live: true },
+  { id: 'bath', title: 'Bath Time', sub: 'Hair, face, body · 4 to 12 minutes', bg: '#E3E9FF', icon: 'bath', live: true },
   { id: 'tidy', title: 'Tidy-Up Race', sub: 'Beat the clock cleaning toys', bg: '#FFF0C9', icon: 'blocks' },
   { id: 'calm', title: 'Calm Balloon', sub: 'Breathe in, breathe out', bg: '#FFE3EE', icon: 'balloon' },
   { id: 'bed', title: 'Bedtime Steps', sub: 'Pajamas, teeth, story, sleep', bg: '#ECE6FF', icon: 'moon' },
@@ -1269,9 +1371,9 @@ function renderFriends() {
     $('#m-badge').className = 'badge ' + c.rarity;
     $('#m-badge').textContent = c.rarity === 'golden' ? '✦ Golden ✦' : c.rarity === 'rare' ? '★ Rare' : c.tank ? 'Tank' : 'Friend';
     $('#m-name').textContent = fullName(c);
-    $('#m-sub').textContent = `${c.tank ? 'Cracked open' : 'Hatched'} ${new Date(c.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} · ${c.m === 'hands' ? 'Hand Wash' : 'Brush Time'}`;
+    $('#m-sub').textContent = `${c.tank ? 'Cracked open' : 'Hatched'} ${new Date(c.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} · ${(MODES[c.m] || MODES.brush).title}`;
     modalFriend = c; stopReplay(); $('#m-again').disabled = false;
-    $('#m-again').textContent = `${c.tank ? '🪨 Crack open again' : '🥚 Hatch again'} with ${c.m === 'hands' ? 'Hand Wash' : 'Brush Time'}`;
+    $('#m-again').textContent = `${c.tank ? '🪨 Crack open again' : '🥚 Hatch again'} with ${(MODES[c.m] || MODES.brush).title}`;
     $('#modal').classList.remove('hidden');
   };
   document.title = 'My friends · Hatchling';
@@ -1298,7 +1400,7 @@ function replayHatch(c) {
 function closeModal() { stopReplay(); $('#modal').classList.add('hidden'); }
 $('#m-again').onclick = () => {
   if (!modalFriend) return;
-  const c = modalFriend, mode = c.m === 'hands' ? 'hands' : 'brush';
+  const c = modalFriend, mode = MODES[c.m] ? c.m : 'brush';
   closeModal(); pendingRehatch = c;
   if (location.hash === '#' + mode) route(); else location.hash = mode;
 };
@@ -1312,7 +1414,7 @@ function route() {
   leaveTimer();
   $('#modal').classList.add('hidden');
   document.querySelectorAll('.view').forEach(v => v.classList.remove('on'));
-  if (h === 'brush' || h === 'hands') { $('#v-timer').classList.add('on'); enterTimer(h); }
+  if (Object.prototype.hasOwnProperty.call(MODES, h)) { $('#v-timer').classList.add('on'); enterTimer(h); }
   else if (h === 'friends') { $('#v-friends').classList.add('on'); renderFriends(); }
   else { $('#v-home').classList.add('on'); renderHome(); }
   window.scrollTo(0, 0);
